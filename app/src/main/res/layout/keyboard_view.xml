@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Teclado predice_ — charcoal + melocotón -->
+<!-- Teclado predice_ — charcoal + melocotón.
+     Las filas de teclas van vacías: PrediceIME las construye en código
+     según el layout activo (ES / EN / 中文 pinyin) y la página (letras /
+     símbolos). -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
@@ -108,102 +111,36 @@
         </FrameLayout>
     </LinearLayout>
 
-    <!-- Fila 1: q w e r t y u i o p -->
+    <!-- Las 4 filas se rellenan desde PrediceIME.buildKeys() -->
     <LinearLayout
         android:id="@+id/row1"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="horizontal"
         android:gravity="center"
-        android:layout_marginBottom="6dp">
+        android:layout_marginBottom="6dp" />
 
-        <Button style="@style/KeyBtn" android:text="q" />
-        <Button style="@style/KeyBtn" android:text="w" />
-        <Button style="@style/KeyBtn" android:text="e" />
-        <Button style="@style/KeyBtn" android:text="r" />
-        <Button style="@style/KeyBtn" android:text="t" />
-        <Button style="@style/KeyBtn" android:text="y" />
-        <Button style="@style/KeyBtn" android:text="u" />
-        <Button style="@style/KeyBtn" android:text="i" />
-        <Button style="@style/KeyBtn" android:text="o" />
-        <Button style="@style/KeyBtn" android:text="p" />
-    </LinearLayout>
-
-    <!-- Fila 2: a s d f g h j k l ñ -->
     <LinearLayout
         android:id="@+id/row2"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="horizontal"
         android:gravity="center"
-        android:layout_marginBottom="6dp">
+        android:layout_marginBottom="6dp" />
 
-        <Button style="@style/KeyBtn" android:text="a" />
-        <Button style="@style/KeyBtn" android:text="s" />
-        <Button style="@style/KeyBtn" android:text="d" />
-        <Button style="@style/KeyBtn" android:text="f" />
-        <Button style="@style/KeyBtn" android:text="g" />
-        <Button style="@style/KeyBtn" android:text="h" />
-        <Button style="@style/KeyBtn" android:text="j" />
-        <Button style="@style/KeyBtn" android:text="k" />
-        <Button style="@style/KeyBtn" android:text="l" />
-        <Button style="@style/KeyBtn" android:text="ñ" />
-    </LinearLayout>
-
-    <!-- Fila 3: ⇧ z x c v b n m ⌫ -->
     <LinearLayout
         android:id="@+id/row3"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="horizontal"
         android:gravity="center"
-        android:layout_marginBottom="6dp">
+        android:layout_marginBottom="6dp" />
 
-        <Button
-            android:id="@+id/key_shift"
-            style="@style/KeyBtnWide"
-            android:text="⇧" />
-        <Button style="@style/KeyBtn" android:text="z" />
-        <Button style="@style/KeyBtn" android:text="x" />
-        <Button style="@style/KeyBtn" android:text="c" />
-        <Button style="@style/KeyBtn" android:text="v" />
-        <Button style="@style/KeyBtn" android:text="b" />
-        <Button style="@style/KeyBtn" android:text="n" />
-        <Button style="@style/KeyBtn" android:text="m" />
-        <Button
-            android:id="@+id/key_backspace"
-            style="@style/KeyBtnWide"
-            android:text="⌫" />
-    </LinearLayout>
-
-    <!-- Fila 4: ?! , espacio . ↵ -->
     <LinearLayout
         android:id="@+id/row4"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="horizontal"
-        android:gravity="center">
-
-        <Button
-            android:id="@+id/key_symbols"
-            style="@style/KeyBtnWide"
-            android:text="?!" />
-        <Button
-            android:id="@+id/key_comma"
-            style="@style/KeyBtnWide"
-            android:text="," />
-        <Button
-            android:id="@+id/key_space"
-            style="@style/KeyBtnSpace"
-            android:text="espacio" />
-        <Button
-            android:id="@+id/key_dot"
-            style="@style/KeyBtnWide"
-            android:text="." />
-        <Button
-            android:id="@+id/key_enter"
-            style="@style/KeyBtnWide"
-            android:text="↵" />
-    </LinearLayout>
+        android:gravity="center" />
 
 </LinearLayout>
