@@ -363,6 +363,8 @@ class PrediceIME : InputMethodService() {
         if (pinyinBuf.isNotEmpty()) acceptFirstPinyin()
         commitPartial()
         ic.commitText(ch, 1)
+        // estadísticas de tono y frases (v2.2)
+        if (!passwordField) engine.registerSeparator(ch)
         if (ch in listOf(".", "!", "?", "\n")) { caps = true; updateShiftVisual() }
         updateCandidates()
     }
@@ -403,14 +405,18 @@ class PrediceIME : InputMethodService() {
 
     private fun acceptSuggestion(word: String) {
         val ic = currentInputConnection ?: return
-        engine.registerAccepted()
 
         // candidato hanzi: sustituye la composición, sin espacio final
         if (pinyinBuf.isNotEmpty()) {
+            engine.registerAccepted()
             commitPinyin(word)
             updateCandidates()
             return
         }
+
+        // teclas ahorradas: lo que faltaba por teclear de la palabra + el espacio
+        val saved = word.length - currentPartial.length + 1
+        engine.registerAccepted(saved)
 
         // sustituir la palabra parcial si la hay
         if (currentPartial.isNotEmpty()) {
