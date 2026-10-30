@@ -10,9 +10,19 @@ registran.
 
 ## Cómo funciona
 
-- **Teclado (`PrediceIME`)**: QWERTY español con ñ. Cada palabra que completas
-  (al pulsar espacio, punto, enter…) entrena un modelo de n-gramas
-  (unigramas + bigramas + trigramas con backoff).
+- **Teclado (`PrediceIME`)**: layouts configurables estilo Gboard — **ES (con
+  ñ)**, **EN** y **中文 (pinyin)** — que rotan con la tecla **🌐**. Los activas
+  o desactivas en el panel de la app. La tecla **?123** abre la página de
+  **números y símbolos** (`1-0`, `@ # $ % & * ( ) _ + = / : ; " ' ! ?`) y
+  **ABC** vuelve a las letras.
+- **Modo pinyin real**: con el layout 中文 activo escribes la sílaba (`ni`,
+  `hao`, `zhong`…) y la barra de candidatos muestra los **hanzi más
+  frecuentes** (你, 好, 中…). Espacio acepta el primer candidato; `nv`/`lv`
+  cubren nü/lü. Cada carácter confirmado **también entrena el modelo**: con el
+  tiempo aprenderá qué caracteres chinos usas y en qué contexto.
+- **Aprendizaje continuo**: cada palabra que completas (al pulsar espacio,
+  punto, enter…) entrena un modelo de n-gramas (unigramas + bigramas +
+  trigramas con backoff).
 - **Multilingüe real**: aprende lo que escribes tal cual — spanglish,
   anglicismos, mezclas de idiomas — y **nunca te corrige**. Si escribes
   "voy al gym después del meeting", aprenderá a predecir `gym` tras "voy al".
@@ -23,8 +33,9 @@ registran.
   **refuerza** el modelo.
 - **Panel (`MainActivity`)**: estado del modelo, palabras entrenadas,
   vocabulario, longitud media, racha de días, predicciones aceptadas y tasa de
-  acierto, tus palabras más usadas y tus giros favoritos. Exportar / importar
-  el modelo en JSON y borrado completo.
+  acierto, tus palabras más usadas y tus giros favoritos. Activación de
+  **idiomas del teclado** (ES / EN / 中文). Exportar / importar el modelo en
+  JSON y borrado completo.
 
 ## Instalación y activación
 
@@ -60,15 +71,21 @@ gradle assembleDebug
 
 ```
 app/src/main/java/com/predice/ime/
-    PrediceIME.kt          → servicio de teclado: UI, entrenamiento en vivo,
-                             barra de candidatos, detección de campos de
-                             contraseña, aviso de "modelo listo"
+    PrediceIME.kt          → servicio de teclado: construcción dinámica de
+                             teclas, páginas letras/símbolos, rotación de
+                             idiomas (🌐), modo pinyin, entrenamiento en vivo,
+                             detección de campos de contraseña
     PredictorEngine.kt     → motor de n-gramas + persistencia
                              (SharedPreferences, formato JSON exportable)
+    KeyboardLayouts.kt     → layouts ES / EN / 中文, página de símbolos y
+                             preferencias de idiomas activos
+    PinyinData.kt          → tabla pinyin → hanzi (406 sílabas, ordenadas
+                             por frecuencia)
 app/src/main/java/com/predice/app/
     MainActivity.kt        → panel de métricas + gestión del modelo
 app/src/main/res/
-    layout/keyboard_view.xml → teclado QWERTY + barra de candidatos/entrenamiento
+    layout/keyboard_view.xml → filas vacías (las rellena el IME) + barra de
+                               candidatos/entrenamiento
     xml/method.xml           → declaración del IME
 web/                       → prototipo web original (archivo histórico; la v2
                              es nativa y no depende de él)
@@ -80,7 +97,9 @@ web/                       → prototipo web original (archivo histórico; la v2
   incremental por diseño). Si quieres reiniciar, usa «Borrar todo».
 - Es una APK de depuración (firmada con certificado debug): Android pedirá
   permitir orígenes desconocidos al instalar.
-- La tecla `?!` inserta `?` directamente; la puntuación principal (`,`, `.`,
-  espacio, enter) tiene tecla propia.
+- En modo pinyin, cada hanzi confirmado entrena como un token; descartar una
+  composición sin confirmar (cambiar de idioma o de página) no entrena nada.
+- La puntuación principal (`,`, `.`, espacio, enter) tiene tecla propia; el
+  resto de símbolos vive en la página `?123`.
 - El viejo `MainActivity.java` (versión WebView) quedó obsoleto: la v2 es
   `MainActivity.kt`. Si sigue en el árbol, puede borrarse sin problema.
