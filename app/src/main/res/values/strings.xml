@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">predice_</string>
+    <string name="ime_name">predice_ — teclado que aprende de ti</string>
+    <string name="ime_subtype">Español (ES)</string>
+</resources>
