@@ -31,11 +31,17 @@ registran.
   aparecen las predicciones (siguiente palabra según contexto + autocompletado
   de la palabra que estás tecleando). Tocar una sugerencia la inserta y
   **refuerza** el modelo.
-- **Panel (`MainActivity`)**: estado del modelo, palabras entrenadas,
-  vocabulario, longitud media, racha de días, predicciones aceptadas y tasa de
-  acierto, tus palabras más usadas y tus giros favoritos. Activación de
-  **idiomas del teclado** (ES / EN / 中文). Exportar / importar el modelo en
-  JSON y borrado completo.
+- **Panel (`MainActivity`) — qué dicen de ti tus mensajes**: **retrato
+  narrativo** (franja horaria dominante, día fuerte de la semana, día récord,
+  preguntas vs exclamaciones, longitud de tus frases, tu muletilla, teclas
+  ahorradas, racha), actividad de **tu semana**, **evolución** acumulada de
+  30 días, **reloj de escritura** (madrugada/mañana/tarde/noche), **puntuación
+  y tono** (puntos, comas, !, ?, media por frase), **vocabulario** (diversidad
+  léxica, palabras de un solo uso, % con ñ y con tilde), tus palabras más
+  usadas, giros favoritos, **frases hechas** (trigramas) y **muletillas**
+  (palabras cortas muy repetidas, filtrando las funcionales). Además: estado
+  del modelo, activación de **idiomas del teclado** (ES / EN / 中文) y
+  exportar / importar el modelo en JSON y borrado completo.
 
 ## Instalación y activación
 
@@ -75,8 +81,9 @@ app/src/main/java/com/predice/ime/
                              teclas, páginas letras/símbolos, rotación de
                              idiomas (🌐), modo pinyin, entrenamiento en vivo,
                              detección de campos de contraseña
-    PredictorEngine.kt     → motor de n-gramas + persistencia
-                             (SharedPreferences, formato JSON exportable)
+    PredictorEngine.kt     → motor de n-gramas + estadísticas (horarios,
+                             puntuación, diversidad, muletillas…) +
+                             persistencia (SharedPreferences, JSON exportable)
     KeyboardLayouts.kt     → layouts ES / EN / 中文, página de símbolos y
                              preferencias de idiomas activos
     PinyinData.kt          → tabla pinyin → hanzi (406 sílabas, ordenadas
@@ -99,6 +106,9 @@ web/                       → prototipo web original (archivo histórico; la v2
   permitir orígenes desconocidos al instalar.
 - En modo pinyin, cada hanzi confirmado entrena como un token; descartar una
   composición sin confirmar (cambiar de idioma o de página) no entrena nada.
+- Las estadísticas v2.2 (horarios, puntuación, frases, teclas ahorradas)
+  empiezan a contar cuando instalas esta versión; el modelo de palabras que ya
+  habías entrenado se conserva intacto.
 - La puntuación principal (`,`, `.`, espacio, enter) tiene tecla propia; el
   resto de símbolos vive en la página `?123`.
 - El viejo `MainActivity.java` (versión WebView) quedó obsoleto: la v2 es
