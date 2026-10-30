@@ -1,0 +1,104 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  /* Paleta — derivada del sistema charcoal + melocotón */
+  --ink: #191919;
+  --surface: #212120;
+  --surface-2: #282827;
+  --line: #343432;
+  --paper: #f5f2ee;
+  --paper-dim: #a8a49d;
+  --peach: #feaa90;
+  --peach-deep: #e8876b;
+  --peach-ink: #2a130c;
+  --blue: #7a93ff;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  background: var(--ink);
+  color: var(--paper);
+  font-family:
+    -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  overscroll-behavior: none;
+}
+
+.font-display {
+  font-family: 'Inconsolata', ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+/* Chips de predicción: pop desde scale(0.95), <250ms, solo transform/opacity */
+@keyframes chip-pop {
+  from {
+    transform: scale(0.95) translateY(4px);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1) translateY(0);
+    opacity: 1;
+  }
+}
+
+.chip-pop {
+  animation: chip-pop 220ms ease-out both;
+}
+
+@keyframes banner-in {
+  from {
+    transform: translateY(-8px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+.banner-in {
+  animation: banner-in 260ms ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chip-pop,
+  .banner-in {
+    animation: none;
+  }
+  * {
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Barra de progreso fina */
+.progress-track {
+  background: var(--line);
+}
+.progress-fill {
+  background: var(--peach);
+  transition: width 300ms ease-out;
+}
+
+/* Editor */
+.writer-area {
+  caret-color: var(--peach);
+  line-height: 1.65;
+}
+.writer-area::placeholder {
+  color: #6d6a64;
+}
+.writer-area:focus {
+  outline: none;
+}
+
+/* Scrollbar discreta */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+}
