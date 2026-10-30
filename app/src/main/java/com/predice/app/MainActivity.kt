@@ -19,7 +19,7 @@ import android.widget.Toast
 import com.predice.ime.PredictorEngine
 
 /**
- * Panel de predice_ — métricas de tu forma de escribir y gestión del modelo.
+ * Panel de predice_ — qué dicen de ti tus mensajes.
  * El entrenamiento ocurre en el teclado (PrediceIME) mientras escribes en
  * cualquier app; aquí solo vienes a mirar.
  */
@@ -163,18 +163,79 @@ class MainActivity : Activity() {
             })
         })
 
-        // ---- idiomas del teclado ----
-        sec.addView(sectionTitle("Idiomas del teclado"))
+        // ---- tu retrato ----
+        sec.addView(sectionTitle("Tu retrato"))
         sec.addView(panel().apply {
-            addView(TextView(context).apply {
-                text = "Los layouts que actives rotan con la tecla 🌐 del teclado. El chino funciona en modo pinyin: escribes «ni», tocas 你, y el modelo también aprende tus caracteres chinos."
-                textSize = 13f
-                setTextColor(paperDim)
-                setPadding(0, 0, 0, dp(10))
-            })
-            addView(langRow("Español (ñ)", "es"))
-            addView(langRow("English", "en"))
-            addView(langRow("中文 (pinyin)", "zh"))
+            val lines = portraitLines()
+            if (lines.isEmpty()) {
+                addView(emptyNote("Todavía no te conozco lo suficiente. Sigue escribiendo y aquí aparecerá lo que tus mensajes dicen de ti."))
+            } else {
+                for (line in lines) {
+                    addView(TextView(context).apply {
+                        text = "· $line"
+                        textSize = 14f
+                        setTextColor(paper)
+                        setPadding(0, dp(4), 0, dp(4))
+                    })
+                }
+            }
+        })
+
+        // ---- tu semana ----
+        sec.addView(sectionTitle("Tu semana"))
+        sec.addView(panel().apply {
+            val days = engine.lastNDays(7)
+            if (days.all { it.second == 0 }) {
+                addView(emptyNote("Sin actividad esta semana. Activa el teclado y escribe con normalidad."))
+            } else {
+                val max = (days.maxByOrNull { it.second }?.second ?: 1).coerceAtLeast(1)
+                for ((name, count, today) in days) {
+                    addView(statBar(if (today) "hoy" else name, count, max, today))
+                }
+            }
+        })
+
+        // ---- tu evolución ----
+        sec.addView(sectionTitle("Tu evolución · últimos 30 días"))
+        sec.addView(panel().apply {
+            val series = engine.cumulativeDays(30)
+            if (series.last() == 0) {
+                addView(emptyNote("Sin actividad en los últimos 30 días."))
+            } else {
+                addView(sparkline(series))
+                addView(mono(TextView(context).apply {
+                    text = "+${series.last()} palabras entrenadas en la ventana"
+                    textSize = 11f
+                    setTextColor(paperDim)
+                    setPadding(0, dp(8), 0, 0)
+                }))
+            }
+        })
+
+        // ---- tu reloj ----
+        sec.addView(sectionTitle("Tu reloj de escritura"))
+        sec.addView(panel().apply {
+            val parts = engine.dayParts()
+            val total = parts.sumOf { it.second }
+            if (total == 0) {
+                addView(emptyNote("Aún no hay datos de horarios (se recogen desde la v2.2)."))
+            } else {
+                val max = parts.maxByOrNull { it.second }!!.second.coerceAtLeast(1)
+                for ((name, count) in parts) {
+                    addView(statBar(name, count, max, count == max && count > 0))
+                }
+                val wd = engine.weekdayTotals()
+                if (wd.sum() > 0) {
+                    val names = arrayOf("domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado")
+                    val i = wd.indices.maxByOrNull { wd[it] } ?: 0
+                    addView(mono(TextView(context).apply {
+                        text = "Tu día fuerte de la semana: ${names[i]}"
+                        textSize = 11f
+                        setTextColor(paperDim)
+                        setPadding(0, dp(10), 0, 0)
+                    }))
+                }
+            }
         })
 
         // ---- cifras ----
@@ -188,6 +249,33 @@ class MainActivity : Activity() {
             "Predicciones aceptadas" to "${engine.acceptedSuggestions}",
             "Tasa de acierto" to if (engine.shownSuggestions > 0)
                 "${(engine.acceptedSuggestions * 100) / engine.shownSuggestions}%" else "—",
+            "Frases escritas" to "${engine.totalSentences}",
+            "Teclas ahorradas" to "${engine.savedKeystrokes}",
+        ))
+
+        // ---- puntuación y tono ----
+        sec.addView(sectionTitle("Tu puntuación y tono"))
+        sec.addView(grid(
+            "Puntos" to "${engine.punctCount(".")}",
+            "Comas" to "${engine.punctCount(",")}",
+            "Exclamaciones" to "${engine.punctCount("!")}",
+            "Preguntas" to "${engine.punctCount("?")}",
+            "Enters" to "${engine.punctCount("\n")}",
+            "Media por frase" to if (engine.totalSentences > 0)
+                String.format("%.1f", engine.avgSentenceLength()) else "—",
+        ))
+
+        // ---- vocabulario ----
+        sec.addView(sectionTitle("Tu vocabulario"))
+        val share = engine.accentShare()
+        sec.addView(grid(
+            "Diversidad léxica" to if (engine.totalTokens > 0)
+                String.format("%.1f%%", engine.lexicalDiversity() * 100) else "—",
+            "De un solo uso" to "${engine.hapaxCount()}",
+            "Palabras con ñ" to if (engine.totalTokens > 0)
+                String.format("%.1f%%", share.first * 100) else "—",
+            "Palabras con tilde" to if (engine.totalTokens > 0)
+                String.format("%.1f%%", share.second * 100) else "—",
         ))
 
         // ---- top palabras ----
@@ -211,25 +299,55 @@ class MainActivity : Activity() {
             if (top.isEmpty()) {
                 addView(emptyNote("Cuando escribas más, aquí verás los pares de palabras que más repites."))
             } else {
-                var row: LinearLayout? = null
-                for ((i, pair) in top.withIndex()) {
-                    if (i % 2 == 0) {
-                        row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
-                        addView(row)
-                    }
-                    row!!.addView(mono(TextView(context).apply {
-                        text = "${pair.first}  ×${pair.second}"
+                addView(chips(top))
+            }
+        })
+
+        // ---- frases hechas ----
+        sec.addView(sectionTitle("Tus frases hechas"))
+        sec.addView(panel().apply {
+            val top = engine.topTrigrams(6)
+            if (top.isEmpty()) {
+                addView(emptyNote("Cuando escribas más, aquí verás las secuencias de tres palabras que más repites."))
+            } else {
+                for ((phrase, count) in top) {
+                    addView(mono(TextView(context).apply {
+                        text = "$phrase  ×$count"
                         textSize = 13f
                         setTextColor(paper)
                         setBackgroundColor(surface2)
                         setPadding(dp(12), dp(8), dp(12), dp(8))
-                        layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-                            setMargins(dp(3), dp(3), dp(3), dp(3))
-                        }
-                        gravity = Gravity.CENTER
+                        layoutParams = LinearLayout.LayoutParams(
+                            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+                        ).apply { setMargins(0, dp(3), 0, dp(3)) }
                     }))
                 }
             }
+        })
+
+        // ---- muletillas ----
+        sec.addView(sectionTitle("Tus muletillas"))
+        sec.addView(panel().apply {
+            val top = engine.topShortWords(6)
+            if (top.isEmpty()) {
+                addView(emptyNote("Aún no se distinguen muletillas. Se filtran las palabras funcionales (el, que, de…) para dejar solo las tuyas."))
+            } else {
+                addView(chips(top))
+            }
+        })
+
+        // ---- idiomas del teclado ----
+        sec.addView(sectionTitle("Idiomas del teclado"))
+        sec.addView(panel().apply {
+            addView(TextView(context).apply {
+                text = "Los layouts que actives rotan con la tecla 🌐 del teclado. El chino funciona en modo pinyin: escribes «ni», tocas 你, y el modelo también aprende tus caracteres chinos."
+                textSize = 13f
+                setTextColor(paperDim)
+                setPadding(0, 0, 0, dp(10))
+            })
+            addView(langRow("Español (ñ)", "es"))
+            addView(langRow("English", "en"))
+            addView(langRow("中文 (pinyin)", "zh"))
         })
 
         // ---- datos ----
@@ -247,6 +365,71 @@ class MainActivity : Activity() {
         })
 
         root.addView(sec)
+    }
+
+    // ---- tu retrato: frases generadas a partir de las estadísticas ----
+
+    private fun portraitLines(): List<String> {
+        val lines = ArrayList<String>()
+
+        // franja horaria dominante
+        val parts = engine.dayParts()
+        val totalH = parts.sumOf { it.second }
+        if (totalH >= 60) {
+            val top = parts.maxByOrNull { it.second }!!
+            lines.add("Escribes sobre todo por la ${top.first} (${top.second * 100 / totalH}% de tus palabras).")
+        }
+
+        // día de la semana fuerte
+        val wd = engine.weekdayTotals()
+        if (wd.sum() >= 60) {
+            val names = arrayOf("domingos", "lunes", "martes", "miércoles", "jueves", "viernes", "sábados")
+            val i = wd.indices.maxByOrNull { wd[it] } ?: 0
+            lines.add("Tu día fuerte: los ${names[i]}.")
+        }
+
+        // día récord
+        engine.recordDay()?.let { (fecha, n) ->
+            lines.add("Tu día más locuaz fue el ${fecha.substring(8)}/${fecha.substring(5, 7)}: $n palabras.")
+        }
+
+        // preguntas vs exclamaciones
+        val q = engine.punctCount("?")
+        val e = engine.punctCount("!")
+        if (q + e >= 10) {
+            lines.add(when {
+                q >= e * 2 -> "Preguntas mucho más de lo que exclamas ($q ? por $e !)."
+                e >= q * 2 -> "Exclamas mucho más de lo que preguntas ($e ! por $q ?)."
+                else -> "Preguntas y exclamas en dosis parecidas ($q ?, $e !)."
+            })
+        }
+
+        // longitud media de frase
+        if (engine.totalSentences >= 20) {
+            val avg = engine.avgSentenceLength()
+            val adj = when {
+                avg < 6f -> "cortas y directas"
+                avg < 12f -> "de longitud media"
+                else -> "largas y elaboradas"
+            }
+            lines.add("Tus frases son $adj (media de ${String.format("%.1f", avg)} palabras).")
+        }
+
+        // muletilla
+        engine.topShortWords(1).firstOrNull()?.let { (w, c) ->
+            if (c >= 10) lines.add("«$w» se te pega: $c veces y contando.")
+        }
+
+        // teclas ahorradas
+        if (engine.savedKeystrokes >= 50) {
+            lines.add("El teclado te ha ahorrado unas ${engine.savedKeystrokes} pulsaciones.")
+        }
+
+        // racha
+        val streak = engine.dayStreak()
+        if (streak >= 3) lines.add("Llevas $streak días seguidos escribiendo.")
+
+        return lines.take(6)
     }
 
     // ---- helpers de UI ----
@@ -272,6 +455,101 @@ class MainActivity : Activity() {
         text = t
         textSize = 13f
         setTextColor(paperDim)
+    }
+
+    /** Fila etiqueta + barra + número (semana, reloj…). */
+    private fun statBar(label: String, count: Int, max: Int, highlight: Boolean): View {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(4), 0, dp(4))
+        }
+        row.addView(mono(TextView(this).apply {
+            text = label
+            textSize = 12f
+            setTextColor(if (highlight) peach else paperDim)
+            layoutParams = LinearLayout.LayoutParams(dp(84), LinearLayout.LayoutParams.WRAP_CONTENT)
+        }))
+        row.addView(ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            this.max = max
+            progress = count
+            progressDrawable.setColorFilter(
+                if (highlight) peach else blue, android.graphics.PorterDuff.Mode.SRC_IN
+            )
+            layoutParams = LinearLayout.LayoutParams(0, dp(8), 1f)
+        })
+        row.addView(mono(TextView(this).apply {
+            text = "$count"
+            textSize = 12f
+            setTextColor(paperDim)
+            gravity = Gravity.END
+            setPadding(dp(10), 0, 0, 0)
+            layoutParams = LinearLayout.LayoutParams(dp(44), LinearLayout.LayoutParams.WRAP_CONTENT)
+        }))
+        return row
+    }
+
+    /** Mini-gráfica de línea dibujada a mano (evolución acumulada). */
+    private fun sparkline(values: List<Int>): View {
+        val linePaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            color = peach
+            strokeWidth = dp(2).toFloat()
+            style = android.graphics.Paint.Style.STROKE
+            strokeCap = android.graphics.Paint.Cap.ROUND
+            strokeJoin = android.graphics.Paint.Join.ROUND
+        }
+        val dotPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            color = peach
+            style = android.graphics.Paint.Style.FILL
+        }
+        return object : View(this) {
+            override fun onDraw(canvas: android.graphics.Canvas) {
+                super.onDraw(canvas)
+                if (values.size < 2) return
+                val max = (values.maxOrNull() ?: 0).coerceAtLeast(1)
+                val pad = dp(6).toFloat()
+                val stepX = (width - pad * 2) / (values.size - 1)
+                val usableH = height - pad * 2
+                var lastX = 0f
+                var lastY = 0f
+                for ((i, v) in values.withIndex()) {
+                    val x = pad + i * stepX
+                    val y = pad + usableH * (1f - v.toFloat() / max)
+                    if (i > 0) canvas.drawLine(lastX, lastY, x, y, linePaint)
+                    lastX = x
+                    lastY = y
+                }
+                canvas.drawCircle(lastX, lastY, dp(3).toFloat(), dotPaint)
+            }
+        }.apply {
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(56)
+            ).apply { setMargins(0, dp(6), 0, 0) }
+        }
+    }
+
+    /** Chips de dos en dos: "texto ×n" (giros favoritos, muletillas). */
+    private fun chips(items: List<Pair<String, Int>>): View {
+        val container = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        var row: LinearLayout? = null
+        for ((i, pair) in items.withIndex()) {
+            if (i % 2 == 0) {
+                row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                container.addView(row)
+            }
+            row!!.addView(mono(TextView(this).apply {
+                text = "${pair.first}  ×${pair.second}"
+                textSize = 13f
+                setTextColor(paper)
+                setBackgroundColor(surface2)
+                setPadding(dp(12), dp(8), dp(12), dp(8))
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    setMargins(dp(3), dp(3), dp(3), dp(3))
+                }
+                gravity = Gravity.CENTER
+            }))
+        }
+        return container
     }
 
     private fun langRow(label: String, id: String): View {
