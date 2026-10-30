@@ -163,6 +163,20 @@ class MainActivity : Activity() {
             })
         })
 
+        // ---- idiomas del teclado ----
+        sec.addView(sectionTitle("Idiomas del teclado"))
+        sec.addView(panel().apply {
+            addView(TextView(context).apply {
+                text = "Los layouts que actives rotan con la tecla 🌐 del teclado. El chino funciona en modo pinyin: escribes «ni», tocas 你, y el modelo también aprende tus caracteres chinos."
+                textSize = 13f
+                setTextColor(paperDim)
+                setPadding(0, 0, 0, dp(10))
+            })
+            addView(langRow("Español (ñ)", "es"))
+            addView(langRow("English", "en"))
+            addView(langRow("中文 (pinyin)", "zh"))
+        })
+
         // ---- cifras ----
         sec.addView(sectionTitle("Tu forma de escribir"))
         sec.addView(grid(
@@ -258,6 +272,41 @@ class MainActivity : Activity() {
         text = t
         textSize = 13f
         setTextColor(paperDim)
+    }
+
+    private fun langRow(label: String, id: String): View {
+        val prefs = getSharedPreferences("predice_settings", MODE_PRIVATE)
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(6), 0, dp(6))
+        }
+        row.addView(mono(TextView(this).apply {
+            text = label
+            textSize = 15f
+            setTextColor(paper)
+            layoutParams = LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f
+            )
+        }))
+        var on = prefs.getBoolean("lang_$id", id == "es")
+        val toggle = mono(Button(this).apply {
+            text = if (on) "ON" else "OFF"
+            isAllCaps = false
+            textSize = 12f
+            setTextColor(if (on) peachInk else paperDim)
+            setBackgroundColor(if (on) peach else surface2)
+            layoutParams = LinearLayout.LayoutParams(dp(72), dp(40))
+        })
+        toggle.setOnClickListener {
+            on = !on
+            prefs.edit().putBoolean("lang_$id", on).apply()
+            toggle.text = if (on) "ON" else "OFF"
+            toggle.setTextColor(if (on) peachInk else paperDim)
+            toggle.setBackgroundColor(if (on) peach else surface2)
+        }
+        row.addView(toggle)
+        return row
     }
 
     private fun button(
