@@ -1,8 +1,5 @@
 name: Build APK
 
-# NOTA: este archivo debe vivir en .github/workflows/build-apk.yml
-# (ver README — limitación de permisos al crear el repo).
-
 on:
   push:
     branches: [main]
@@ -21,21 +18,8 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Node 20
-        uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
-
-      - name: Build web app into Android assets
-        run: |
-          cd web
-          npm install --no-audit --no-fund
-          npm run build
-          mkdir -p ../app/src/main/assets
-          cp -r dist/* ../app/src/main/assets/
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
