@@ -37,6 +37,12 @@ class PredictorEngine(private val context: Context) {
     var firstUsed: String? = null
     var lastTrainedAt: String? = null
 
+    // ---- estadísticas v2.2 (horarios, puntuación, frases, teclas ahorradas) ----
+    val hourly = HashMap<String, Int>()   // hora "0".."23" -> palabras entrenadas
+    val punct = HashMap<String, Int>()    // "." "," "!" "?" "\n" -> usos
+    var totalSentences = 0
+    var savedKeystrokes = 0
+
     @Volatile private var dirty = false
     private var vocabCache: List<Pair<String, Int>>? = null
 
@@ -107,6 +113,8 @@ class PredictorEngine(private val context: Context) {
         val today = todayKey()
         daily[today] = (daily[today] ?: 0) + tokens.size
         if (!activeDays.contains(today)) activeDays.add(today)
+        val hourKey = SimpleDateFormat("H", Locale.US).format(Date())
+        hourly[hourKey] = (hourly[hourKey] ?: 0) + tokens.size
         vocabCache = null
         dirty = true
     }
@@ -158,13 +166,32 @@ class PredictorEngine(private val context: Context) {
     }
 
     fun registerShown(n: Int) { shownSuggestions += n; dirty = true }
-    fun registerAccepted() { acceptedSuggestions++; dirty = true }
+
+    /** [savedChars] = letras que el usuario no tuvo que teclear (+ el espacio). */
+    fun registerAccepted(savedChars: Int = 0) {
+        acceptedSuggestions++
+        if (savedChars > 0) savedKeystrokes += savedChars
+        dirty = true
+    }
+
+    /** Puntuación y separadores: tono (! ? , .) y longitud de frase. El espacio no se guarda. */
+    fun registerSeparator(ch: String) {
+        if (ch == " ") return
+        punct[ch] = (punct[ch] ?: 0) + 1
+        if (ch in listOf(".", "!", "?", "\n")) totalSentences++
+        dirty = true
+    }
 
     fun topWords(n: Int): List<Pair<String, Int>> =
         unigram.entries.sortedByDescending { it.value }.take(n).map { it.key to it.value }
 
     fun topBigrams(n: Int): List<Pair<String, Int>> =
         bigram.entries.filter { !it.key.startsWith("$START ") }
+            .sortedByDescending { it.value }.take(n).map { it.key to it.value }
+
+    /** Secuencias de 3 palabras más repetidas ("no sé qué", "a ver si"…). */
+    fun topTrigrams(n: Int): List<Pair<String, Int>> =
+        trigram.entries.filter { START !in it.key }
             .sortedByDescending { it.value }.take(n).map { it.key to it.value }
 
     // ---- persistencia ----
@@ -176,6 +203,7 @@ class PredictorEngine(private val context: Context) {
             if (o.optInt("version") != 1) return
             unigram.clear(); bigram.clear(); trigram.clear()
             daily.clear(); activeDays.clear()
+            hourly.clear(); punct.clear()
             loadMap(o.getJSONObject("unigram"), unigram)
             loadMap(o.getJSONObject("bigram"), bigram)
             loadMap(o.getJSONObject("trigram"), trigram)
@@ -188,6 +216,11 @@ class PredictorEngine(private val context: Context) {
             for (i in 0 until ad.length()) activeDays.add(ad.getString(i))
             firstUsed = o.optString("firstUsed").ifEmpty { null }
             lastTrainedAt = o.optString("lastTrainedAt").ifEmpty { null }
+            // campos v2.2: opcionales para no romper modelos guardados antes
+            if (o.has("hourly")) loadMap(o.getJSONObject("hourly"), hourly)
+            if (o.has("punct")) loadMap(o.getJSONObject("punct"), punct)
+            totalSentences = o.optInt("totalSentences")
+            savedKeystrokes = o.optInt("savedKeystrokes")
             vocabCache = null
             dirty = false
         } catch (_: Exception) { /* modelo corrupto -> empezar de cero */ }
@@ -217,6 +250,10 @@ class PredictorEngine(private val context: Context) {
             o.put("activeDays", ad)
             o.put("firstUsed", firstUsed ?: JSONObject.NULL)
             o.put("lastTrainedAt", lastTrainedAt ?: JSONObject.NULL)
+            o.put("hourly", dumpMap(hourly))
+            o.put("punct", dumpMap(punct))
+            o.put("totalSentences", totalSentences)
+            o.put("savedKeystrokes", savedKeystrokes)
             prefs().edit().putString(KEY_MODEL, o.toString()).apply()
             dirty = false
         } catch (_: Exception) { /* sin espacio -> se pierde el guardado, no la sesión */ }
@@ -230,6 +267,8 @@ class PredictorEngine(private val context: Context) {
         totalTokens = 0; totalChars = 0
         acceptedSuggestions = 0; shownSuggestions = 0
         daily.clear(); activeDays.clear()
+        hourly.clear(); punct.clear()
+        totalSentences = 0; savedKeystrokes = 0
         firstUsed = null; lastTrainedAt = null
         vocabCache = null
         prefs().edit().remove(KEY_MODEL).remove(KEY_NOTIFIED).apply()
@@ -303,4 +342,96 @@ class PredictorEngine(private val context: Context) {
         }
         return out
     }
+
+    /** Serie acumulada de palabras de los últimos [n] días (para la evolución). */
+    fun cumulativeDays(n: Int): List<Int> {
+        val fmt = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+        val out = ArrayList<Int>()
+        var acc = 0
+        for (i in n - 1 downTo 0) {
+            val cal = java.util.Calendar.getInstance()
+            cal.add(java.util.Calendar.DATE, -i)
+            acc += daily[fmt.format(cal.time)] ?: 0
+            out.add(acc)
+        }
+        return out
+    }
+
+    /** Palabras por franja horaria: madrugada 0-5, mañana 6-11, tarde 12-17, noche 18-23. */
+    fun dayParts(): List<Pair<String, Int>> {
+        val names = listOf("madrugada", "mañana", "tarde", "noche")
+        val sums = IntArray(4)
+        for ((h, c) in hourly) {
+            val hour = h.toIntOrNull() ?: continue
+            sums[when (hour) {
+                in 6..11 -> 1
+                in 12..17 -> 2
+                in 18..23 -> 3
+                else -> 0
+            }] += c
+        }
+        return names.mapIndexed { i, name -> name to sums[i] }
+    }
+
+    /** Palabras agregadas por día de la semana (índice 0 = domingo). */
+    fun weekdayTotals(): IntArray {
+        val out = IntArray(7)
+        val fmt = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+        val cal = java.util.Calendar.getInstance()
+        for ((k, v) in daily) {
+            try {
+                val d = fmt.parse(k) ?: continue
+                cal.time = d
+                out[cal.get(java.util.Calendar.DAY_OF_WEEK) - 1] += v
+            } catch (_: Exception) { }
+        }
+        return out
+    }
+
+    /** Tu día récord: fecha ("yyyy-MM-dd") a palabras. */
+    fun recordDay(): Pair<String, Int>? =
+        daily.entries.maxByOrNull { it.value }?.let { it.key to it.value }
+
+    fun punctCount(ch: String): Int = punct[ch] ?: 0
+
+    fun avgSentenceLength(): Float =
+        if (totalSentences > 0) totalTokens.toFloat() / totalSentences else 0f
+
+    /** Palabras usadas exactamente una vez. */
+    fun hapaxCount(): Int = unigram.values.count { it == 1 }
+
+    /** vocabulario / palabras: 1.0 = nunca repites; cuanto menor, más te repites. */
+    fun lexicalDiversity(): Float =
+        if (totalTokens > 0) vocabSize.toFloat() / totalTokens else 0f
+
+    /** % de tokens con ñ y % con tilde/diéresis, ponderado por frecuencia. */
+    fun accentShare(): Pair<Float, Float> {
+        if (totalTokens == 0) return 0f to 0f
+        var withN = 0
+        var withTilde = 0
+        for ((w, c) in unigram) {
+            if ('ñ' in w) withN += c
+            if (w.any { it in "áéíóúü" }) withTilde += c
+        }
+        return withN.toFloat() / totalTokens to withTilde.toFloat() / totalTokens
+    }
+
+    /** Palabras de uso funcional: se excluyen para encontrar muletillas de verdad. */
+    private val STOPWORDS = setOf(
+        "el", "la", "los", "las", "un", "una", "unos", "unas", "de", "del", "que", "en", "y", "e",
+        "o", "u", "a", "al", "es", "son", "soy", "eres", "mi", "mis", "tu", "tus", "su", "sus",
+        "me", "te", "se", "lo", "le", "les", "no", "si", "sí", "por", "para", "con", "sin", "como",
+        "pero", "más", "mas", "muy", "ya", "ni", "este", "esta", "esto", "ese", "esa", "eso", "hay", "fue",
+        "ser", "yo", "tú", "él", "ella", "nos", "the", "an", "to", "of", "and", "or", "is", "are",
+        "it", "its", "in", "on", "at", "i", "you", "he", "she", "we", "they", "my", "your", "for",
+        "with", "not", "so", "if", "be", "im", "dont"
+    )
+
+    /** Palabras cortas (2-6 letras) muy repetidas que no son funcionales: tus muletillas. */
+    fun topShortWords(n: Int): List<Pair<String, Int>> =
+        unigram.entries
+            .filter { it.key.length in 2..6 && it.key !in STOPWORDS }
+            .sortedByDescending { it.value }
+            .take(n)
+            .map { it.key to it.value }
 }
