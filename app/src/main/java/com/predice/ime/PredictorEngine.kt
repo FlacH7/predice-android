@@ -7,11 +7,11 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * Motor de predicción personal — modelo de n-gramas (1/2/3) con backoff.
+ * Personal prediction engine — n-gram model (1/2/3) with backoff.
  *
- * Aprende lo que escribes tal cual: spanglish, anglicismos, mezclas de idiomas.
- * Nunca corrige. Todo se guarda localmente (SharedPreferences) — la app no
- * tiene permiso de internet, así que nada sale del dispositivo.
+ * Learns what you write as-is: spanglish, anglicisms, language mixes.
+ * It never corrects. Everything is stored locally (SharedPreferences) — the
+ * app has no internet permission, so nothing leaves the device.
  */
 class PredictorEngine(private val context: Context) {
 
@@ -24,7 +24,7 @@ class PredictorEngine(private val context: Context) {
         const val START = "<s>"
     }
 
-    // ---- estado del modelo ----
+    // ---- model state ----
     val unigram = HashMap<String, Int>()
     val bigram = HashMap<String, Int>()   // "a b"
     val trigram = HashMap<String, Int>()  // "a b c"
@@ -32,14 +32,14 @@ class PredictorEngine(private val context: Context) {
     var totalChars = 0
     var acceptedSuggestions = 0
     var shownSuggestions = 0
-    val daily = HashMap<String, Int>()    // "yyyy-MM-dd" -> palabras
+    val daily = HashMap<String, Int>()    // "yyyy-MM-dd" -> words
     val activeDays = ArrayList<String>()
     var firstUsed: String? = null
     var lastTrainedAt: String? = null
 
-    // ---- estadísticas v2.2 (horarios, puntuación, frases, teclas ahorradas) ----
-    val hourly = HashMap<String, Int>()   // hora "0".."23" -> palabras entrenadas
-    val punct = HashMap<String, Int>()    // "." "," "!" "?" "\n" -> usos
+    // ---- extended statistics (hours, punctuation, sentences, saved keystrokes) ----
+    val hourly = HashMap<String, Int>()   // hour "0".."23" -> trained words
+    val punct = HashMap<String, Int>()    // "." "," "!" "?" "\n" -> uses
     var totalSentences = 0
     var savedKeystrokes = 0
 
@@ -51,7 +51,7 @@ class PredictorEngine(private val context: Context) {
 
     val vocabSize: Int get() = unigram.size
 
-    /** 0..1 — el cuello de botella (tokens o vocabulario) manda. */
+    /** 0..1 — the bottleneck (tokens or vocabulary) rules. */
     val readiness: Float
         get() = minOf(
             1f, totalTokens.toFloat() / READY_TOKENS,
@@ -60,14 +60,14 @@ class PredictorEngine(private val context: Context) {
 
     val isReady: Boolean get() = readiness >= 1f
 
-    // ---- tokenización ----
+    // ---- tokenization ----
 
     private val tokenRegex = Regex(
         "\\p{L}[\\p{L}\\p{M}0-9]*(?:['’\\-][\\p{L}\\p{M}0-9]+)*|[.!?…;:]"
     )
     private val sentEnd = Regex("[.!?…;:]")
 
-    /** Tokeniza en palabras minúsculas marcando inicios de frase. */
+    /** Tokenizes into lowercase words, marking sentence starts. */
     fun tokenize(text: String): List<StreamToken> {
         val out = ArrayList<StreamToken>()
         var pendingStart = true
@@ -83,7 +83,7 @@ class PredictorEngine(private val context: Context) {
         return out
     }
 
-    // ---- entrenamiento ----
+    // ---- training ----
 
     fun train(tokens: List<StreamToken>) {
         if (tokens.isEmpty()) return
@@ -119,7 +119,7 @@ class PredictorEngine(private val context: Context) {
         dirty = true
     }
 
-    // ---- predicción ----
+    // ---- prediction ----
 
     private fun vocab(): List<Pair<String, Int>> {
         if (vocabCache == null) {
@@ -129,8 +129,8 @@ class PredictorEngine(private val context: Context) {
     }
 
     /**
-     * @param context últimas palabras confirmadas (se usan máx. 2)
-     * @param partial prefijo de la palabra en curso ("" = predecir la siguiente)
+     * @param context last committed words (at most 2 are used)
+     * @param partial prefix of the in-progress word ("" = predict the next one)
      */
     fun predict(context: List<String>, partial: String, limit: Int = 3): List<Suggestion> {
         if (totalTokens == 0) return emptyList()
@@ -167,14 +167,14 @@ class PredictorEngine(private val context: Context) {
 
     fun registerShown(n: Int) { shownSuggestions += n; dirty = true }
 
-    /** [savedChars] = letras que el usuario no tuvo que teclear (+ el espacio). */
+    /** [savedChars] = letters the user did not have to type (+ the space). */
     fun registerAccepted(savedChars: Int = 0) {
         acceptedSuggestions++
         if (savedChars > 0) savedKeystrokes += savedChars
         dirty = true
     }
 
-    /** Puntuación y separadores: tono (! ? , .) y longitud de frase. El espacio no se guarda. */
+    /** Punctuation and separators: tone (! ? , .) and sentence length. Space is not stored. */
     fun registerSeparator(ch: String) {
         if (ch == " ") return
         punct[ch] = (punct[ch] ?: 0) + 1
@@ -189,12 +189,12 @@ class PredictorEngine(private val context: Context) {
         bigram.entries.filter { !it.key.startsWith("$START ") }
             .sortedByDescending { it.value }.take(n).map { it.key to it.value }
 
-    /** Secuencias de 3 palabras más repetidas ("no sé qué", "a ver si"…). */
+    /** Most repeated 3-word sequences ("no sé qué", "a ver si"…). */
     fun topTrigrams(n: Int): List<Pair<String, Int>> =
         trigram.entries.filter { START !in it.key }
             .sortedByDescending { it.value }.take(n).map { it.key to it.value }
 
-    // ---- persistencia ----
+    // ---- persistence ----
 
     fun load() {
         val raw = prefs().getString(KEY_MODEL, null) ?: return
@@ -216,17 +216,17 @@ class PredictorEngine(private val context: Context) {
             for (i in 0 until ad.length()) activeDays.add(ad.getString(i))
             firstUsed = o.optString("firstUsed").ifEmpty { null }
             lastTrainedAt = o.optString("lastTrainedAt").ifEmpty { null }
-            // campos v2.2: opcionales para no romper modelos guardados antes
+            // optional fields: absent in models saved before statistics existed
             if (o.has("hourly")) loadMap(o.getJSONObject("hourly"), hourly)
             if (o.has("punct")) loadMap(o.getJSONObject("punct"), punct)
             totalSentences = o.optInt("totalSentences")
             savedKeystrokes = o.optInt("savedKeystrokes")
             vocabCache = null
             dirty = false
-        } catch (_: Exception) { /* modelo corrupto -> empezar de cero */ }
+        } catch (_: Exception) { /* corrupt model -> start from scratch */ }
     }
 
-    /** Guarda solo si hubo cambios. Devuelve true si escribió. */
+    /** Saves only if there were changes. Returns true if it wrote. */
     fun saveIfDirty(): Boolean {
         if (!dirty) return false
         save()
@@ -256,7 +256,7 @@ class PredictorEngine(private val context: Context) {
             o.put("savedKeystrokes", savedKeystrokes)
             prefs().edit().putString(KEY_MODEL, o.toString()).apply()
             dirty = false
-        } catch (_: Exception) { /* sin espacio -> se pierde el guardado, no la sesión */ }
+        } catch (_: Exception) { /* out of space -> the save is lost, not the session */ }
     }
 
     fun wasNotified(): Boolean = prefs().getBoolean(KEY_NOTIFIED, false)
@@ -313,7 +313,7 @@ class PredictorEngine(private val context: Context) {
     private fun isoNow(): String =
         SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US).format(Date())
 
-    // ---- estadísticas derivadas ----
+    // ---- derived statistics ----
 
     fun dayStreak(): Int {
         var streak = 0
@@ -343,7 +343,7 @@ class PredictorEngine(private val context: Context) {
         return out
     }
 
-    /** Serie acumulada de palabras de los últimos [n] días (para la evolución). */
+    /** Cumulative word series for the last [n] days (for the evolution chart). */
     fun cumulativeDays(n: Int): List<Int> {
         val fmt = SimpleDateFormat("yyyy-MM-dd", Locale.US)
         val out = ArrayList<Int>()
@@ -357,7 +357,7 @@ class PredictorEngine(private val context: Context) {
         return out
     }
 
-    /** Palabras por franja horaria: madrugada 0-5, mañana 6-11, tarde 12-17, noche 18-23. */
+    /** Words per day-part: madrugada 0-5, mañana 6-11, tarde 12-17, noche 18-23. */
     fun dayParts(): List<Pair<String, Int>> {
         val names = listOf("madrugada", "mañana", "tarde", "noche")
         val sums = IntArray(4)
@@ -373,7 +373,7 @@ class PredictorEngine(private val context: Context) {
         return names.mapIndexed { i, name -> name to sums[i] }
     }
 
-    /** Palabras agregadas por día de la semana (índice 0 = domingo). */
+    /** Words aggregated by weekday (index 0 = Sunday). */
     fun weekdayTotals(): IntArray {
         val out = IntArray(7)
         val fmt = SimpleDateFormat("yyyy-MM-dd", Locale.US)
@@ -388,7 +388,7 @@ class PredictorEngine(private val context: Context) {
         return out
     }
 
-    /** Tu día récord: fecha ("yyyy-MM-dd") a palabras. */
+    /** Your record day: date ("yyyy-MM-dd") to words. */
     fun recordDay(): Pair<String, Int>? =
         daily.entries.maxByOrNull { it.value }?.let { it.key to it.value }
 
@@ -397,14 +397,14 @@ class PredictorEngine(private val context: Context) {
     fun avgSentenceLength(): Float =
         if (totalSentences > 0) totalTokens.toFloat() / totalSentences else 0f
 
-    /** Palabras usadas exactamente una vez. */
+    /** Words used exactly once. */
     fun hapaxCount(): Int = unigram.values.count { it == 1 }
 
-    /** vocabulario / palabras: 1.0 = nunca repites; cuanto menor, más te repites. */
+    /** vocabulary / words: 1.0 = you never repeat yourself; the lower, the more you do. */
     fun lexicalDiversity(): Float =
         if (totalTokens > 0) vocabSize.toFloat() / totalTokens else 0f
 
-    /** % de tokens con ñ y % con tilde/diéresis, ponderado por frecuencia. */
+    /** % of tokens with ñ and % with an accent/diaeresis, weighted by frequency. */
     fun accentShare(): Pair<Float, Float> {
         if (totalTokens == 0) return 0f to 0f
         var withN = 0
@@ -416,7 +416,7 @@ class PredictorEngine(private val context: Context) {
         return withN.toFloat() / totalTokens to withTilde.toFloat() / totalTokens
     }
 
-    /** Palabras de uso funcional: se excluyen para encontrar muletillas de verdad. */
+    /** Function words: excluded so your real filler words stand out. */
     private val STOPWORDS = setOf(
         "el", "la", "los", "las", "un", "una", "unos", "unas", "de", "del", "que", "en", "y", "e",
         "o", "u", "a", "al", "es", "son", "soy", "eres", "mi", "mis", "tu", "tus", "su", "sus",
@@ -427,7 +427,7 @@ class PredictorEngine(private val context: Context) {
         "with", "not", "so", "if", "be", "im", "dont"
     )
 
-    /** Palabras cortas (2-6 letras) muy repetidas que no son funcionales: tus muletillas. */
+    /** Very frequent short words (2-6 letters) that are not function words: your filler words. */
     fun topShortWords(n: Int): List<Pair<String, Int>> =
         unigram.entries
             .filter { it.key.length in 2..6 && it.key !in STOPWORDS }

@@ -12,16 +12,16 @@ import android.widget.LinearLayout
 import android.widget.TextView
 
 /**
- * predice_ — teclado que aprende tu forma de escribir.
+ * predice_ — a keyboard that learns how you write.
  *
- * Entrena el modelo de n-gramas con cada palabra que escribes en CUALQUIER app
- * (WhatsApp, Telegram, notas…). Nunca registra campos de contraseña. No tiene
- * permiso de internet: todo el aprendizaje vive en el teléfono.
+ * Trains an n-gram model on every word you type in ANY app
+ * (WhatsApp, Telegram, notes…). Password fields are never recorded.
+ * No internet permission: all learning lives on the phone.
  *
- * v2.1: layouts configurables (ES / EN / 中文 pinyin) con la tecla 🌐,
- * página de símbolos y números (?123 ↔ ABC) y modo pinyin real: escribes
- * "ni", la barra muestra 你 como candidata, y el modelo también aprende
- * tus caracteres chinos.
+ * Configurable layouts (ES / EN / 中文 pinyin) via the 🌐 key,
+ * a numbers/symbols page (?123 ↔ ABC) and a real pinyin mode:
+ * type "ni", the bar shows 你 as a candidate, and the model learns
+ * your Chinese characters too.
  */
 class PrediceIME : InputMethodService() {
 
@@ -34,7 +34,7 @@ class PrediceIME : InputMethodService() {
     private lateinit var engine: PredictorEngine
     private val handler = Handler(Looper.getMainLooper())
 
-    // ---- vistas ----
+    // ---- views ----
     private lateinit var candidateViews: List<TextView>
     private lateinit var trainingPanel: LinearLayout
     private lateinit var trainingLabel: TextView
@@ -45,7 +45,7 @@ class PrediceIME : InputMethodService() {
     private var shiftKeys = ArrayList<Button>()
     private var letterKeys = ArrayList<Button>()
 
-    // ---- layouts / páginas ----
+    // ---- layouts / pages ----
     private var layouts: List<KbLayout> = listOf(KeyboardLayouts.ES)
     private var layoutIndex = 0
     private var page = Page.LETTERS
@@ -55,7 +55,7 @@ class PrediceIME : InputMethodService() {
     private val pinyinMode: Boolean
         get() = page == Page.LETTERS && currentLayout.pinyin
 
-    // ---- estado de edición ----
+    // ---- editing state ----
     private var currentPartial = StringBuilder()
     private var pinyinBuf = StringBuilder()
     private var caps = false
@@ -64,7 +64,7 @@ class PrediceIME : InputMethodService() {
     private var readyAnnounced = false
     private var lastShownCount = 0
 
-    // guardado periódico si hay cambios
+    // periodic save when there are changes
     private val saveTick = object : Runnable {
         override fun run() {
             engine.saveIfDirty()
@@ -116,7 +116,7 @@ class PrediceIME : InputMethodService() {
         layoutIndex = KeyboardLayouts.savedIndex(this).coerceIn(0, layouts.size - 1)
     }
 
-    // ---- construcción dinámica de teclas ----
+    // ---- dynamic key construction ----
 
     private fun buildKeys() {
         rows.forEach { it.removeAllViews() }
@@ -137,7 +137,7 @@ class PrediceIME : InputMethodService() {
             rows[2].addView(key("⌫", KeyKind.BACKSPACE, wide = true))
         }
 
-        // fila inferior: igual en ambas páginas salvo el toggle ?123 / ABC
+        // bottom row: identical on both pages except the ?123 / ABC toggle
         rows[3].addView(key("🌐 " + currentLayout.label, KeyKind.GLOBE, wide = true))
         rows[3].addView(
             key(
@@ -196,7 +196,7 @@ class PrediceIME : InputMethodService() {
 
     private fun wireBackspace(b: Button) {
         b.setOnClickListener { onBackspace() }
-        // borrado continuo al mantener pulsado
+        // continuous delete while held
         val repeat = object : Runnable {
             override fun run() { onBackspace(); handler.postDelayed(this, 60) }
         }
@@ -212,7 +212,7 @@ class PrediceIME : InputMethodService() {
         }
     }
 
-    // ---- ciclo de vida del campo de texto ----
+    // ---- text-field lifecycle ----
 
     override fun onStartInput(attribute: EditorInfo, restarting: Boolean) {
         super.onStartInput(attribute, restarting)
@@ -225,12 +225,12 @@ class PrediceIME : InputMethodService() {
             (attribute.inputType and (InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or
                 InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS)) != 0
 
-        // el usuario pudo cambiar los idiomas en el panel: recargar y reconstruir
+        // the user may have changed languages in the panel: reload and rebuild
         loadLayouts()
         if (::rows.isInitialized) buildKeys()
         else updateShiftVisual()
 
-        // re-sincronizar con el texto que ya hubiera en el campo
+        // re-sync with any text already in the field
         resyncFromField()
         updateCandidates()
     }
@@ -257,14 +257,14 @@ class PrediceIME : InputMethodService() {
                 variation == InputType.TYPE_NUMBER_VARIATION_PASSWORD)
     }
 
-    /** Reconstruye la palabra en curso leyendo lo que hay antes del cursor. */
+    /** Rebuilds the in-progress word by reading what precedes the cursor. */
     private fun resyncFromField() {
         val ic = currentInputConnection ?: return
         pinyinBuf.setLength(0)
         val before = ic.getTextBeforeCursor(120, 0)?.toString() ?: ""
         var tok = if (before.isEmpty() || endsWithSeparator(before)) ""
         else engine.tokenize(before).lastOrNull()?.word ?: ""
-        // en modo pinyin el buffer solo admite letras ascii (la composición)
+        // in pinyin mode the buffer only admits ascii letters (the composition)
         if (pinyinMode && !tok.matches(Regex("[a-z]+"))) tok = ""
         currentPartial = StringBuilder(tok)
     }
@@ -272,13 +272,13 @@ class PrediceIME : InputMethodService() {
     private fun endsWithSeparator(s: String): Boolean =
         s.isEmpty() || Regex("[\\s.!?…;:\\n]$").containsMatchIn(s)
 
-    // ---- pulsaciones ----
+    // ---- key presses ----
 
     private fun onLetter(ch: String) {
         val ic = currentInputConnection ?: return
         if (pinyinMode) {
-            // la letra compone pinyin: se escribe tal cual y la barra
-            // muestra los hanzi candidatos para el buffer
+            // the letter composes pinyin: it is written as-is and the bar
+            // shows the hanzi candidates for the buffer
             val out = ch.lowercase()
             ic.commitText(out, 1)
             pinyinBuf.append(out)
@@ -319,7 +319,7 @@ class PrediceIME : InputMethodService() {
         updateCandidates()
     }
 
-    /** Descarta la composición pinyin sin confirmar (al cambiar de página/idioma). */
+    /** Discards the pinyin composition without committing (page/language switch). */
     private fun dropPinyinBuf() {
         if (pinyinBuf.isNotEmpty()) {
             currentInputConnection?.deleteSurroundingText(pinyinBuf.length, 0)
@@ -339,8 +339,8 @@ class PrediceIME : InputMethodService() {
                 ic.deleteSurroundingText(1, 0)
             }
             else -> {
-                // borra lo anterior (separador o palabra ya confirmada); el modelo
-                // no des-aprende — el entrenamiento es incremental por diseño
+                // deletes whatever precedes (separator or committed word); the model
+                // does not unlearn — training is incremental by design
                 ic.deleteSurroundingText(1, 0)
             }
         }
@@ -348,7 +348,7 @@ class PrediceIME : InputMethodService() {
     }
 
     private fun onSpace() {
-        // con composición pinyin abierta, espacio acepta el primer candidato
+        // with an open pinyin composition, space accepts the first candidate
         if (pinyinMode && pinyinBuf.isNotEmpty()) {
             acceptFirstPinyin()
             updateCandidates()
@@ -357,19 +357,19 @@ class PrediceIME : InputMethodService() {
         }
     }
 
-    /** Espacio / puntuación / enter: cierran la palabra en curso y entrenan. */
+    /** Space / punctuation / enter: they close the in-progress word and train it. */
     private fun onSeparator(ch: String) {
         val ic = currentInputConnection ?: return
         if (pinyinBuf.isNotEmpty()) acceptFirstPinyin()
         commitPartial()
         ic.commitText(ch, 1)
-        // estadísticas de tono y frases (v2.2)
+        // tone & sentence statistics
         if (!passwordField) engine.registerSeparator(ch)
         if (ch in listOf(".", "!", "?", "\n")) { caps = true; updateShiftVisual() }
         updateCandidates()
     }
 
-    /** Entrena la palabra en curso (si la hay) y la marca como confirmada. */
+    /** Trains the in-progress word (if any) and marks it as committed. */
     private fun commitPartial() {
         if (passwordField) {
             currentPartial.setLength(0)
@@ -389,7 +389,7 @@ class PrediceIME : InputMethodService() {
         commitPinyin(cand)
     }
 
-    /** Sustituye las letras pinyin por el hanzi elegido y lo entrena. */
+    /** Replaces the pinyin letters with the chosen hanzi and trains it. */
     private fun commitPinyin(hanzi: String) {
         val ic = currentInputConnection ?: return
         if (pinyinBuf.isNotEmpty()) {
@@ -406,7 +406,7 @@ class PrediceIME : InputMethodService() {
     private fun acceptSuggestion(word: String) {
         val ic = currentInputConnection ?: return
 
-        // candidato hanzi: sustituye la composición, sin espacio final
+        // hanzi candidate: replaces the composition, no trailing space
         if (pinyinBuf.isNotEmpty()) {
             engine.registerAccepted()
             commitPinyin(word)
@@ -414,11 +414,11 @@ class PrediceIME : InputMethodService() {
             return
         }
 
-        // teclas ahorradas: lo que faltaba por teclear de la palabra + el espacio
+        // saved keystrokes: what remained to type of the word + the space
         val saved = word.length - currentPartial.length + 1
         engine.registerAccepted(saved)
 
-        // sustituir la palabra parcial si la hay
+        // replace the partial word if there is one
         if (currentPartial.isNotEmpty()) {
             ic.deleteSurroundingText(currentPartial.length, 0)
             currentPartial.setLength(0)
@@ -427,7 +427,7 @@ class PrediceIME : InputMethodService() {
         ic.commitText("$out ", 1)
         if (caps) { caps = false; updateShiftVisual() }
 
-        // la palabra aceptada también entrena (refuerzo: tú la elegiste)
+        // the accepted word also trains (reinforcement: you chose it)
         if (!passwordField) {
             engine.train(listOf(PredictorEngine.StreamToken(word, false)))
             checkReadyTransition()
@@ -435,10 +435,10 @@ class PrediceIME : InputMethodService() {
         updateCandidates()
     }
 
-    // ---- predicciones ----
+    // ---- predictions ----
 
     private fun updateCandidates() {
-        // composición pinyin: la barra muestra hanzi, independiente del modelo
+        // pinyin composition: the bar shows hanzi, independent of the model
         if (pinyinMode && pinyinBuf.isNotEmpty() && !passwordField) {
             candidatesRow.visibility = View.VISIBLE
             trainingPanel.visibility = View.GONE
@@ -493,11 +493,11 @@ class PrediceIME : InputMethodService() {
         }
     }
 
-    /** Hasta 2 palabras confirmadas antes del cursor, sin cruzar inicio de frase. */
+    /** Up to 2 committed words before the cursor, without crossing a sentence start. */
     private fun lastContextWords(): List<String> {
         val ic = currentInputConnection ?: return emptyList()
         var before = ic.getTextBeforeCursor(120, 0)?.toString() ?: ""
-        // quitar la palabra parcial del final
+        // strip the partial word from the end
         if (currentPartial.isNotEmpty() &&
             before.length >= currentPartial.length &&
             before.regionMatches(
@@ -531,12 +531,12 @@ class PrediceIME : InputMethodService() {
         }
     }
 
-    /** Detecta el momento exacto en que el modelo pasa a estar listo. */
+    /** Detects the exact moment the model becomes ready. */
     private fun checkReadyTransition() {
         if (!readyAnnounced && engine.isReady && !engine.wasNotified()) {
             readyAnnounced = true
             engine.markNotified()
-            // aviso discreto en la barra durante unos segundos
+            // discreet notice on the bar for a few seconds
             trainingPanel.visibility = View.VISIBLE
             trainingLabel.text = "¡Tu modelo está listo! Ya puedo predecir."
             trainingProgress.text = "100%"
