@@ -19,15 +19,15 @@ import android.widget.Toast
 import com.predice.ime.PredictorEngine
 
 /**
- * Panel de predice_ — qué dicen de ti tus mensajes.
- * El entrenamiento ocurre en el teclado (PrediceIME) mientras escribes en
- * cualquier app; aquí solo vienes a mirar.
+ * predice_ panel — what your messages say about you.
+ * Training happens in the keyboard (PrediceIME) while you write in any
+ * app; this screen is only for looking at the metrics.
  */
 class MainActivity : Activity() {
 
     private lateinit var engine: PredictorEngine
 
-    // paleta
+    // palette
     private val ink = 0xFF191919.toInt()
     private val surface = 0xFF212120.toInt()
     private val surface2 = 0xFF282827.toInt()
@@ -82,7 +82,7 @@ class MainActivity : Activity() {
             setPadding(0, dp(4), 0, dp(16))
         })
 
-        // botones de activación
+        // activation buttons
         root.addView(panel().apply {
             addView(mono(TextView(context).apply {
                 text = "CONFIGURACIÓN DEL TECLADO"
@@ -104,7 +104,7 @@ class MainActivity : Activity() {
         refresh()
     }
 
-    // ---- UI dinámica ----
+    // ---- dynamic UI ----
 
     private var dynamicSection: LinearLayout? = null
 
@@ -113,7 +113,7 @@ class MainActivity : Activity() {
         val sec = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         dynamicSection = sec
 
-        // ---- estado del modelo ----
+        // ---- model status ----
         sec.addView(panel().apply {
             val head = LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -163,7 +163,7 @@ class MainActivity : Activity() {
             })
         })
 
-        // ---- tu retrato ----
+        // ---- your portrait ----
         sec.addView(sectionTitle("Tu retrato"))
         sec.addView(panel().apply {
             val lines = portraitLines()
@@ -181,7 +181,7 @@ class MainActivity : Activity() {
             }
         })
 
-        // ---- tu semana ----
+        // ---- your week ----
         sec.addView(sectionTitle("Tu semana"))
         sec.addView(panel().apply {
             val days = engine.lastNDays(7)
@@ -195,7 +195,7 @@ class MainActivity : Activity() {
             }
         })
 
-        // ---- tu evolución ----
+        // ---- your evolution ----
         sec.addView(sectionTitle("Tu evolución · últimos 30 días"))
         sec.addView(panel().apply {
             val series = engine.cumulativeDays(30)
@@ -212,14 +212,15 @@ class MainActivity : Activity() {
             }
         })
 
-        // ---- tu reloj ----
+        // ---- your clock ----
         sec.addView(sectionTitle("Tu reloj de escritura"))
         sec.addView(panel().apply {
             val parts = engine.dayParts()
             val total = parts.sumOf { it.second }
             if (total == 0) {
-                addView(emptyNote("Aún no hay datos de horarios (se recogen desde la v2.2)."))
+                addView(emptyNote("Todavía no hay datos de horarios: se recogen mientras escribes con el teclado."))
             } else {
+                addView(clockView(parts))
                 val max = parts.maxByOrNull { it.second }!!.second.coerceAtLeast(1)
                 for ((name, count) in parts) {
                     addView(statBar(name, count, max, count == max && count > 0))
@@ -238,7 +239,10 @@ class MainActivity : Activity() {
             }
         })
 
-        // ---- cifras ----
+        // ---- saved keystrokes (highlight) ----
+        sec.addView(keystrokesCard())
+
+        // ---- figures ----
         sec.addView(sectionTitle("Tu forma de escribir"))
         sec.addView(grid(
             "Palabras entrenadas" to "${engine.totalTokens}",
@@ -250,10 +254,10 @@ class MainActivity : Activity() {
             "Tasa de acierto" to if (engine.shownSuggestions > 0)
                 "${(engine.acceptedSuggestions * 100) / engine.shownSuggestions}%" else "—",
             "Frases escritas" to "${engine.totalSentences}",
-            "Teclas ahorradas" to "${engine.savedKeystrokes}",
+            "Días activos" to "${engine.activeDays.size}",
         ))
 
-        // ---- puntuación y tono ----
+        // ---- punctuation & tone ----
         sec.addView(sectionTitle("Tu puntuación y tono"))
         sec.addView(grid(
             "Puntos" to "${engine.punctCount(".")}",
@@ -265,7 +269,7 @@ class MainActivity : Activity() {
                 String.format("%.1f", engine.avgSentenceLength()) else "—",
         ))
 
-        // ---- vocabulario ----
+        // ---- vocabulary ----
         sec.addView(sectionTitle("Tu vocabulario"))
         val share = engine.accentShare()
         sec.addView(grid(
@@ -278,7 +282,7 @@ class MainActivity : Activity() {
                 String.format("%.1f%%", share.second * 100) else "—",
         ))
 
-        // ---- top palabras ----
+        // ---- top words ----
         sec.addView(sectionTitle("Tus palabras más usadas"))
         sec.addView(panel().apply {
             val top = engine.topWords(10)
@@ -292,7 +296,7 @@ class MainActivity : Activity() {
             }
         })
 
-        // ---- giros favoritos ----
+        // ---- favorite turns of phrase ----
         sec.addView(sectionTitle("Tus giros favoritos"))
         sec.addView(panel().apply {
             val top = engine.topBigrams(8)
@@ -303,7 +307,7 @@ class MainActivity : Activity() {
             }
         })
 
-        // ---- frases hechas ----
+        // ---- set phrases ----
         sec.addView(sectionTitle("Tus frases hechas"))
         sec.addView(panel().apply {
             val top = engine.topTrigrams(6)
@@ -325,7 +329,7 @@ class MainActivity : Activity() {
             }
         })
 
-        // ---- muletillas ----
+        // ---- filler words ----
         sec.addView(sectionTitle("Tus muletillas"))
         sec.addView(panel().apply {
             val top = engine.topShortWords(6)
@@ -336,7 +340,7 @@ class MainActivity : Activity() {
             }
         })
 
-        // ---- idiomas del teclado ----
+        // ---- keyboard languages ----
         sec.addView(sectionTitle("Idiomas del teclado"))
         sec.addView(panel().apply {
             addView(TextView(context).apply {
@@ -350,7 +354,7 @@ class MainActivity : Activity() {
             addView(langRow("中文 (pinyin)", "zh"))
         })
 
-        // ---- datos ----
+        // ---- your data ----
         sec.addView(sectionTitle("Tus datos"))
         sec.addView(panel().apply {
             addView(TextView(context).apply {
@@ -367,12 +371,12 @@ class MainActivity : Activity() {
         root.addView(sec)
     }
 
-    // ---- tu retrato: frases generadas a partir de las estadísticas ----
+    // ---- your portrait: sentences generated from the statistics ----
 
     private fun portraitLines(): List<String> {
         val lines = ArrayList<String>()
 
-        // franja horaria dominante
+        // dominant day-part
         val parts = engine.dayParts()
         val totalH = parts.sumOf { it.second }
         if (totalH >= 60) {
@@ -380,7 +384,7 @@ class MainActivity : Activity() {
             lines.add("Escribes sobre todo por la ${top.first} (${top.second * 100 / totalH}% de tus palabras).")
         }
 
-        // día de la semana fuerte
+        // strong weekday
         val wd = engine.weekdayTotals()
         if (wd.sum() >= 60) {
             val names = arrayOf("domingos", "lunes", "martes", "miércoles", "jueves", "viernes", "sábados")
@@ -388,12 +392,12 @@ class MainActivity : Activity() {
             lines.add("Tu día fuerte: los ${names[i]}.")
         }
 
-        // día récord
+        // record day
         engine.recordDay()?.let { (fecha, n) ->
             lines.add("Tu día más locuaz fue el ${fecha.substring(8)}/${fecha.substring(5, 7)}: $n palabras.")
         }
 
-        // preguntas vs exclamaciones
+        // questions vs exclamations
         val q = engine.punctCount("?")
         val e = engine.punctCount("!")
         if (q + e >= 10) {
@@ -404,7 +408,7 @@ class MainActivity : Activity() {
             })
         }
 
-        // longitud media de frase
+        // average sentence length
         if (engine.totalSentences >= 20) {
             val avg = engine.avgSentenceLength()
             val adj = when {
@@ -415,24 +419,24 @@ class MainActivity : Activity() {
             lines.add("Tus frases son $adj (media de ${String.format("%.1f", avg)} palabras).")
         }
 
-        // muletilla
+        // filler word
         engine.topShortWords(1).firstOrNull()?.let { (w, c) ->
             if (c >= 10) lines.add("«$w» se te pega: $c veces y contando.")
         }
 
-        // teclas ahorradas
+        // saved keystrokes
         if (engine.savedKeystrokes >= 50) {
             lines.add("El teclado te ha ahorrado unas ${engine.savedKeystrokes} pulsaciones.")
         }
 
-        // racha
+        // streak
         val streak = engine.dayStreak()
         if (streak >= 3) lines.add("Llevas $streak días seguidos escribiendo.")
 
         return lines.take(6)
     }
 
-    // ---- helpers de UI ----
+    // ---- UI helpers ----
 
     private fun panel(): LinearLayout = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
@@ -457,7 +461,7 @@ class MainActivity : Activity() {
         setTextColor(paperDim)
     }
 
-    /** Fila etiqueta + barra + número (semana, reloj…). */
+    /** Label + bar + number row (week, clock…). */
     private fun statBar(label: String, count: Int, max: Int, highlight: Boolean): View {
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -489,7 +493,7 @@ class MainActivity : Activity() {
         return row
     }
 
-    /** Mini-gráfica de línea dibujada a mano (evolución acumulada). */
+    /** Hand-drawn mini line chart (cumulative evolution). */
     private fun sparkline(values: List<Int>): View {
         val linePaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
             color = peach
@@ -528,7 +532,115 @@ class MainActivity : Activity() {
         }
     }
 
-    /** Chips de dos en dos: "texto ×n" (giros favoritos, muletillas). */
+    /**
+     * 24-hour circular clock: each day-part fills its quadrant and glows
+     * according to how much you write in it. Hour 0 at the top, clockwise.
+     */
+    private fun clockView(parts: List<Pair<String, Int>>): View {
+        val total = parts.sumOf { it.second }.coerceAtLeast(1)
+        val max = (parts.maxByOrNull { it.second }?.second ?: 0).coerceAtLeast(1)
+        val baseColors = intArrayOf(blue, paperDim, peachDeep, peach) // madrugada/mañana/tarde/noche
+        val counts = parts.map { it.second }
+
+        val ring = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            style = android.graphics.Paint.Style.STROKE
+            strokeCap = android.graphics.Paint.Cap.BUTT
+        }
+        val labelPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            color = paperDim
+            textSize = dp(10).toFloat()
+            typeface = Typeface.MONOSPACE
+            textAlign = android.graphics.Paint.Align.CENTER
+        }
+        val centerBig = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            color = paper
+            textSize = dp(16).toFloat()
+            typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+            textAlign = android.graphics.Paint.Align.CENTER
+        }
+        val centerSmall = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            color = paperDim
+            textSize = dp(11).toFloat()
+            textAlign = android.graphics.Paint.Align.CENTER
+        }
+
+        val dominant = parts.indices.maxByOrNull { counts[it] } ?: 0
+        val domName = parts[dominant].first
+        val domPct = counts[dominant] * 100 / total
+
+        return object : View(this) {
+            override fun onDraw(canvas: android.graphics.Canvas) {
+                super.onDraw(canvas)
+                val strokeW = dp(16).toFloat()
+                ring.strokeWidth = strokeW
+                val cx = width / 2f
+                val cy = height / 2f
+                val r = minOf(width, height) / 2f - dp(26) - strokeW / 2
+                val rect = android.graphics.RectF(cx - r, cy - r, cx + r, cy + r)
+
+                for (i in 0..3) {
+                    val count = counts[i]
+                    ring.color = baseColors[i]
+                    ring.alpha = if (count == 0) 28 else 70 + 185 * count / max
+                    // 6 hours = 90°; small gap between segments
+                    canvas.drawArc(rect, -90f + i * 90f + 1.5f, 87f, false, ring)
+                }
+
+                // hour labels: 0 top, 6 right, 12 bottom, 18 left
+                val lr = r + strokeW / 2 + dp(14)
+                canvas.drawText("0", cx, cy - lr + dp(4), labelPaint)
+                canvas.drawText("6", cx + lr, cy + dp(4), labelPaint)
+                canvas.drawText("12", cx, cy + lr + dp(4), labelPaint)
+                canvas.drawText("18", cx - lr, cy + dp(4), labelPaint)
+
+                // center: dominant day-part
+                canvas.drawText(domName.uppercase(), cx, cy - dp(2), centerBig)
+                canvas.drawText("$domPct% de tus palabras", cx, cy + dp(16), centerSmall)
+            }
+        }.apply {
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(210)
+            ).apply { setMargins(0, dp(4), 0, dp(8)) }
+        }
+    }
+
+    /** Peach highlight card for saved keystrokes, with word/time equivalences. */
+    private fun keystrokesCard(): View = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setBackgroundColor(peach)
+        setPadding(dp(16), dp(14), dp(16), dp(14))
+        layoutParams = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply { setMargins(0, 0, 0, dp(12)) }
+
+        addView(mono(TextView(context).apply {
+            text = "TECLAS AHORRADAS"
+            textSize = 11f
+            setTextColor(peachInk)
+            letterSpacing = 0.15f
+        }))
+        addView(mono(TextView(context).apply {
+            text = "${engine.savedKeystrokes}"
+            textSize = 52f
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(peachInk)
+            setPadding(0, dp(4), 0, dp(4))
+        }))
+        val avgLen = if (engine.totalTokens > 0)
+            engine.totalChars.toFloat() / engine.totalTokens else 4.5f
+        val wordsEq = (engine.savedKeystrokes / avgLen).toInt()
+        val minutesEq = engine.savedKeystrokes / 200 // ~200 chars/min typing on a phone
+        addView(TextView(context).apply {
+            text = if (engine.savedKeystrokes > 0)
+                "≈ $wordsEq palabras que no tuviste que teclear · ≈ $minutesEq min de tecleo"
+            else
+                "Acepta sugerencias en la barra del teclado y este contador empezará a subir."
+            textSize = 13f
+            setTextColor(peachInk)
+        })
+    }
+
+    /** Two-per-row chips: "text ×n" (favorite turns of phrase, filler words). */
     private fun chips(items: List<Pair<String, Int>>): View {
         val container = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         var row: LinearLayout? = null
@@ -675,7 +787,7 @@ class MainActivity : Activity() {
         return row
     }
 
-    // ---- acciones ----
+    // ---- actions ----
 
     private fun exportModel() {
         val json = engine.exportJson()
