@@ -1,13 +1,13 @@
 package com.predice.ime
 
 /**
- * Tabla pinyin → hanzi, ordenada por frecuencia de uso.
- * Sin tonos: el usuario escribe "ni" y la barra ofrece 你…
- * "nv"/"lv" cubren nü/lü.
+ * Pinyin → hanzi table, ordered by usage frequency.
+ * No tones: type "ni" and the bar offers 你…
+ * "nv"/"lv" cover nü/lü.
  */
 object PinyinData {
 
-    /** sílaba (sin tono) → caracteres más frecuentes de esa sílaba */
+    /** syllable (no tone) → most frequent characters for that syllable */
     private val TABLE: Map<String, String> = mapOf(
         "a" to "啊阿",
         "ai" to "爱哎艾碍哀挨矮癌",
@@ -420,10 +420,10 @@ object PinyinData {
     private val STARTERS = listOf("我", "你", "是")
 
     /**
-     * Candidatos hanzi para el buffer pinyin:
-     * - vacío → caracteres iniciales frecuentes
-     * - sílaba exacta → los más frecuentes de esa sílaba
-     * - prefijo ("zho") → el primero de cada sílaba que empiece así
+     * Hanzi candidates for the pinyin buffer:
+     * - empty → frequent starter characters
+     * - exact syllable → its most frequent characters
+     * - prefix ("zho") → first character of each matching syllable
      */
     fun candidates(buf: String, limit: Int = 3): List<String> {
         if (buf.isEmpty()) return STARTERS.take(limit)
