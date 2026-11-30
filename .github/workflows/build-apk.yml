@@ -38,8 +38,11 @@ jobs:
       - name: Stamp version from run number
         run: |
           BASE=$(grep -oP "^\s*versionName\s+'\K[^']+" app/build.gradle)
+          VERSION="${BASE}.${GITHUB_RUN_NUMBER}"
           sed -i "s/^\s*versionCode .*/        versionCode ${GITHUB_RUN_NUMBER}/" app/build.gradle
-          sed -i "s/^\s*versionName .*/        versionName '${BASE}.${GITHUB_RUN_NUMBER}'/" app/build.gradle
+          sed -i "s/^\s*versionName .*/        versionName '${VERSION}'/" app/build.gradle
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "APK_NAME=predice_v${VERSION}.apk" >> "$GITHUB_ENV"
 
       - name: Build release APK
         run: gradle assembleRelease --no-daemon --stacktrace
@@ -47,22 +50,22 @@ jobs:
       - name: Align and sign APK
         run: |
           BT=$ANDROID_HOME/build-tools/34.0.0
-          $BT/zipalign -p -f 4 app/build/outputs/apk/release/app-release-unsigned.apk predice.apk
+          $BT/zipalign -p -f 4 app/build/outputs/apk/release/app-release-unsigned.apk "$APK_NAME"
           $BT/apksigner sign \
             --ks $RUNNER_TEMP/predice.jks \
             --ks-key-alias "${{ secrets.KEY_ALIAS }}" \
             --ks-pass pass:${{ secrets.KEYSTORE_PASSWORD }} \
             --key-pass pass:${{ secrets.KEY_PASSWORD }} \
-            predice.apk
+            "$APK_NAME"
 
       - uses: actions/upload-artifact@v4
         with:
           name: predice-release-apk
-          path: predice.apk
+          path: ${{ env.APK_NAME }}
 
       - name: Publish GitHub release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ github.run_number }}
-          name: predice_ 1.0.${{ github.run_number }}
-          files: predice.apk
+          name: predice_ ${{ env.VERSION }}
+          files: ${{ env.APK_NAME }}
