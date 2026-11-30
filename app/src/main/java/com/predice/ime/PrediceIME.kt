@@ -24,14 +24,15 @@ import android.widget.TextView
  * update check (see UpdateChecker).
  *
  * Configurable layouts (ES / EN / 中文 pinyin) via the 🌐 key, long-press
- * accent variants (á é í ó ú ü — plus ñ on the EN layout), two numbers &
- * symbols pages (?123 ↔ ABC, «2/2» ↔ «1/2») and a real pinyin mode:
+ * accent variants (á é í ó ú ü — plus ñ on the EN layout), four numbers
+ * & symbols pages (?123 ↔ ABC, «n/4» cycles 1 → 2 → 3 → 4 → 1: page 3 is
+ * math, page 4 Greek & friends) and a real pinyin mode:
  * type "ni", the bar shows 你 as a candidate, and the model learns
  * your Chinese characters too.
  */
 class PrediceIME : InputMethodService() {
 
-    private enum class Page { LETTERS, SYMBOLS, SYMBOLS2 }
+    private enum class Page { LETTERS, SYMBOLS, SYMBOLS2, SYMBOLS3, SYMBOLS4 }
 
     private enum class KeyKind {
         LETTER, SYMBOL, SEP, SPACE, ENTER, SHIFT, BACKSPACE, GLOBE,
@@ -145,8 +146,12 @@ class PrediceIME : InputMethodService() {
             l.rows[2].forEach { rows[2].addView(key(it, KeyKind.LETTER)) }
             rows[2].addView(key("⌫", KeyKind.BACKSPACE, wide = true))
         } else {
-            val sym = if (page == Page.SYMBOLS) KeyboardLayouts.SYMBOL_ROWS
-            else KeyboardLayouts.SYMBOL_ROWS_2
+            val sym = when (page) {
+                Page.SYMBOLS -> KeyboardLayouts.SYMBOL_ROWS
+                Page.SYMBOLS2 -> KeyboardLayouts.SYMBOL_ROWS_2
+                Page.SYMBOLS3 -> KeyboardLayouts.SYMBOL_ROWS_3
+                else -> KeyboardLayouts.SYMBOL_ROWS_4
+            }
             sym[0].forEach { rows[0].addView(key(it, KeyKind.SYMBOL)) }
             sym[1].forEach { rows[1].addView(key(it, KeyKind.SYMBOL)) }
             sym[2].forEach { rows[2].addView(key(it, KeyKind.SYMBOL)) }
@@ -154,12 +159,18 @@ class PrediceIME : InputMethodService() {
         }
 
         // bottom row: identical on all pages except the page toggles —
-        // symbols pages also carry the «2/2» ↔ «1/2» switch
+        // symbols pages also carry the «n/4» switch, which shows the page
+        // it will take you to and wraps around after page 4
         rows[3].addView(key("🌐 " + currentLayout.label, KeyKind.GLOBE, wide = true))
         if (page != Page.LETTERS) {
             rows[3].addView(
                 key(
-                    if (page == Page.SYMBOLS) "2/2" else "1/2",
+                    when (page) {
+                        Page.SYMBOLS -> "2/4"
+                        Page.SYMBOLS2 -> "3/4"
+                        Page.SYMBOLS3 -> "4/4"
+                        else -> "1/4"
+                    },
                     KeyKind.SYMBOL_PAGE_TOGGLE,
                     wide = true
                 )
@@ -222,7 +233,14 @@ class PrediceIME : InputMethodService() {
             KeyKind.TO_SYMBOLS -> b.setOnClickListener { switchPage(Page.SYMBOLS) }
             KeyKind.TO_LETTERS -> b.setOnClickListener { switchPage(Page.LETTERS) }
             KeyKind.SYMBOL_PAGE_TOGGLE -> b.setOnClickListener {
-                switchPage(if (page == Page.SYMBOLS) Page.SYMBOLS2 else Page.SYMBOLS)
+                switchPage(
+                    when (page) {
+                        Page.SYMBOLS -> Page.SYMBOLS2
+                        Page.SYMBOLS2 -> Page.SYMBOLS3
+                        Page.SYMBOLS3 -> Page.SYMBOLS4
+                        else -> Page.SYMBOLS
+                    }
+                )
             }
         }
         return b

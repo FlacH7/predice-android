@@ -20,10 +20,15 @@ recorded.
 - **Accents on long-press**: hold a vowel and its variants pop up above the
   key — ES: `á é í ó ú ü`; EN: the same plus `n → ñ` (the EN layout has no
   ñ key). Caps are respected. The pinyin layout has no variants.
-- **Two symbols pages**: **?123** opens page 1 (`1-0`, `@ # $ % & * - + ( )`,
-  `= / _ : ; " ' ! ?`); **«2/2»** opens page 2 (``< > { } [ ] ^ ~ ` | \ € ¡
-  ¿ ° × © ® ™``) and **«1/2»** takes you back. Both pages keep the digits
-  row in the same position, and **ABC** returns to letters from either.
+- **Four symbols pages**: **?123** opens page 1 (`1-0`, `@ # $ % & * - + ( )`,
+  `= / _ : ; " ' ! ?`); the **«n/4»** key cycles 1 → 2 → 3 → 4 → 1 (it shows
+  the page it takes you to) and **ABC** returns to letters from any page.
+  Page 2: ``< > { } [ ] ^ ~ ` | \ € ¡ ¿ ° × © ® ™``. Page 3 is math, with
+  the digits row pinned on top: `− ÷ = ≠ ± < ≤ > ≥ ≈` and
+  ``^ √ ∞ ∑ ∏ ∫ ∂ π φ`` (^ for powers, a proper minus sign, π and φ as
+  constants). Page 4 is Greek & friends — the only page without the digits
+  row, since the alphabet needs the room: `α`–`ω` lowercase, the math
+  capitals `Δ Σ Ω Θ` and `ℵ`.
 - **Real pinyin mode**: with the 中文 layout active you type a syllable
   (`ni`, `hao`, `zhong`…) and the candidate bar shows the **most frequent
   hanzi** (你, 好, 中…). Space accepts the first candidate; `nv`/`lv` cover
@@ -109,7 +114,8 @@ stays intact.
 Every push to `main` runs `.github/workflows/build-apk.yml`: it stamps the
 version from the run number, builds the release APK, signs it with the
 release keystore (from repo secrets) and publishes a **GitHub release**
-(`v<run number>`) with `predice.apk` attached. Grab it from **Releases** or
+(tag `v<run number>`, title `predice_ <version>`) with
+`predice_v<version>.apk` attached. Grab it from **Releases** or
 from the run's **predice-release-apk** artifact.
 
 ### Local
@@ -129,7 +135,7 @@ be updated by a release build (different signature).
 ```
 app/src/main/java/com/predice/ime/
     PrediceIME.kt          → keyboard service: dynamic key construction,
-                             letters/symbols pages (2/2 ↔ 1/2), long-press
+                             letters/symbols pages («n/4» cycling), long-press
                              accent popup, language cycling (🌐), pinyin
                              mode, live training, password detection
     PredictorEngine.kt     → n-gram engine + statistics (hours, punctuation,
@@ -138,7 +144,7 @@ app/src/main/java/com/predice/ime/
     UpdateChecker.kt       → daily + manual update check against GitHub
                              releases + DownloadManager install flow (the
                              only code that touches the network)
-    KeyboardLayouts.kt     → ES / EN / 中文 layouts, both symbols pages,
+    KeyboardLayouts.kt     → ES / EN / 中文 layouts, the four symbols pages,
                              long-press accent tables and enabled-language
                              preferences
     PinyinData.kt          → pinyin → hanzi table (406 syllables, ordered
@@ -171,5 +177,5 @@ published release; new cycles (1.1.0 and on) get their own entries.
 - All statistics count from first use of the app; the model format keeps
   older saved data compatible.
 - The main punctuation (`,`, `.`, space, enter) has its own key; accented
-  vowels appear on long-press; the rest of the symbols live on the two
+  vowels appear on long-press; the rest of the symbols live on the four
   `?123` pages.
