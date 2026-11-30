@@ -5,6 +5,8 @@ import android.app.AlertDialog
 import android.content.BroadcastReceiver
 import android.content.Intent
 import android.graphics.Typeface
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.view.Gravity
@@ -418,11 +420,43 @@ class MainActivity : Activity() {
             addView(langRow("中文 (pinyin)", "zh"))
         })
 
+        // ---- updates ----
+        sec.addView(sectionTitle("Actualizaciones"))
+        sec.addView(panel().apply {
+            addView(mono(TextView(context).apply {
+                text = "Versión instalada: ${versionName()} · build ${UpdateChecker.currentCode(context)}"
+                textSize = 13f
+                setTextColor(paper)
+            }))
+            addView(TextView(context).apply {
+                val last = UpdateChecker.lastCheck(context)
+                text = "Última comprobación: ${if (last.isEmpty()) "nunca" else last}\n" +
+                    "La app comprueba sola una vez al día; este botón fuerza la comprobación ahora."
+                textSize = 12f
+                setTextColor(paperDim)
+                setPadding(0, dp(4), 0, dp(10))
+            })
+            addView(button("Buscar actualizaciones", false) { manualUpdateCheck() })
+        })
+
+        // ---- feedback ----
+        sec.addView(sectionTitle("Enviar feedback"))
+        sec.addView(panel().apply {
+            addView(TextView(context).apply {
+                text = "¿Un fallo o una idea? Se abre un borrador de issue de GitHub en tu navegador con los datos técnicos ya rellenos — solo tienes que contarlo. La app no envía nada por sí misma."
+                textSize = 13f
+                setTextColor(paperDim)
+                setPadding(0, 0, 0, dp(10))
+            })
+            addView(button("Reportar un problema", false) { openIssue(bug = true) })
+            addView(button("Sugerir una idea", false) { openIssue(bug = false) })
+        })
+
         // ---- your data ----
         sec.addView(sectionTitle("Tus datos"))
         sec.addView(panel().apply {
             addView(TextView(context).apply {
-                text = "Todo el aprendizaje ocurre en tu teléfono. La única conexión de la app es comprobar una vez al día si hay una versión nueva en GitHub (y descargarla solo si tú la pides): nada de lo que escribes sale del dispositivo. Los campos de contraseña nunca se registran."
+                text = "Todo el aprendizaje ocurre en tu teléfono. La única conexión de la app es comprobar si hay una versión nueva en GitHub (una vez al día, o cuando pulsas «Buscar actualizaciones») y descargarla solo si tú la pides: nada de lo que escribes sale del dispositivo. Los botones de feedback abren un borrador de issue en tu navegador; la app no envía nada por su cuenta. Los campos de contraseña nunca se registran."
                 textSize = 13f
                 setTextColor(paperDim)
                 setPadding(0, 0, 0, dp(10))
@@ -852,6 +886,64 @@ class MainActivity : Activity() {
     }
 
     // ---- actions ----
+
+    @Suppress("DEPRECATION")
+    private fun versionName(): String = try {
+        packageManager.getPackageInfo(packageName, 0).versionName ?: "?"
+    } catch (_: Exception) {
+        "?"
+    }
+
+    /** Forces an update check right now and reports the result. */
+    private fun manualUpdateCheck() {
+        Toast.makeText(this, "Comprobando…", Toast.LENGTH_SHORT).show()
+        UpdateChecker.checkAsync(this) {
+            runOnUiThread {
+                refresh()
+                if (!UpdateChecker.updateAvailable(this)) {
+                    Toast.makeText(
+                        this,
+                        "Ya tienes la última versión (${versionName()})",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+        }
+    }
+
+    /**
+     * Opens a pre-filled GitHub issue draft in the browser, with the
+     * technical details (app version, device, Android) already filled in.
+     * The app sends nothing itself: the user reviews and submits the
+     * draft. No token, no extra permissions — it is just a URL.
+     */
+    private fun openIssue(bug: Boolean) {
+        val version = "${versionName()} · build ${UpdateChecker.currentCode(this)}"
+        val device = "${Build.MANUFACTURER} ${Build.MODEL}"
+        val android = "${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})"
+        val title = if (bug) "[Bug] " else "[Idea] "
+        val label = if (bug) "bug" else "enhancement"
+        val body = if (bug)
+            "**Versión de la app:** $version\n" +
+                "**Dispositivo:** $device\n" +
+                "**Android:** $android\n\n" +
+                "**¿Qué pasó?**\n\n\n" +
+                "**¿Qué esperabas?**\n\n\n" +
+                "**Pasos para reproducirlo:**\n"
+        else
+            "**Versión de la app:** $version\n\n" +
+                "**¿Qué te gustaría?**\n\n\n" +
+                "**¿Por qué?**\n"
+        val url = "https://github.com/FlacH7/predice-android/issues/new" +
+            "?title=" + Uri.encode(title) +
+            "&labels=" + Uri.encode(label) +
+            "&body=" + Uri.encode(body)
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        } catch (_: Exception) {
+            Toast.makeText(this, "No se pudo abrir el navegador.", Toast.LENGTH_SHORT).show()
+        }
+    }
 
     private fun exportModel() {
         val json = engine.exportJson()
