@@ -2,7 +2,8 @@
 
 predice_ is a one-person project developed together with an AI assistant.
 This file fixes the process both sides follow so that **one change cycle
-produces exactly one release**.
+produces exactly one release**. The step-by-step runbook lives in
+`RELEASING.md`.
 
 ## Branching
 
@@ -19,6 +20,10 @@ produces exactly one release**.
 - When the cycle is complete, a pull request is opened against `main`
   describing what changed and what to test.
 - PRs are **squash-merged**, so `main` receives one clean commit per cycle.
+- **If the cycle includes a step only the owner can do** (workflow
+  files, repo settings, secrets), the PR stays **OPEN**: the owner
+  commits that part to the same PR branch and then merges. One cycle,
+  one merge, one release — never two half-releases.
 
 ## Releases
 
