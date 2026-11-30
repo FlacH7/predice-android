@@ -57,10 +57,15 @@ The app updates itself from this repo's GitHub releases:
   download manager and opens the Android installer, where you confirm. Your
   model and stats are preserved across updates.
 - Every CI run stamps `versionCode = <run number>` and publishes a signed
-  release `v<run number>`, so versions increase monotonically and Android
-  accepts each update (same signing key everywhere). Updates always download
-  the full APK — it is tiny, and Android signs apps as a block, so delta
-  patches are not possible outside an app store.
+  release tagged `v<run number>` (version name `<base>.<run number>` — the
+  base version lives in `app/build.gradle`), so versions increase
+  monotonically and Android accepts each update (same signing key
+  everywhere). Updates always download the full APK — it is tiny, and
+  Android signs apps as a block, so delta patches are not possible outside
+  an app store.
+- **Versioning policy**: until the first signed release is installed, every
+  change accumulates in **1.0**. From then on, each new version cycle gets
+  its own entry in `CHANGELOG.md`.
 
 The release keystore lives only as GitHub Actions secrets
 (`KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_PASSWORD`, `KEY_ALIAS`).
@@ -124,6 +129,11 @@ app/src/main/res/
 web/                       → original web prototype (historical; the app is
                              native and does not depend on it)
 ```
+
+## Changelog
+
+Release history lives in [`CHANGELOG.md`](CHANGELOG.md). Until the first
+signed release ships, everything is part of 1.0.
 
 ## Honest notes & limits
 
