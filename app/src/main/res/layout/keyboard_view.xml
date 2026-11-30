@@ -60,7 +60,9 @@
             android:layout_marginHorizontal="3dp" />
     </LinearLayout>
 
-    <!-- Panel de entrenamiento (visible hasta que el modelo está listo) -->
+    <!-- Panel de entrenamiento: visible hasta que el modelo está listo.
+         También se reutiliza para avisos breves en la barra (modelo listo,
+         actualización disponible) — nunca notificaciones del sistema. -->
     <LinearLayout
         android:id="@+id/training_panel"
         android:layout_width="match_parent"

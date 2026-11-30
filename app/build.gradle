@@ -11,6 +11,12 @@ android {
         applicationId 'com.predice.ime'
         minSdk 24
         targetSdk 34
+        // Base version. Until the first signed release is installed,
+        // every change accumulates in 1.0; afterwards each version cycle
+        // bumps this base and gets its own CHANGELOG.md entry.
+        // CI overwrites the two values below on every build: the run
+        // number becomes the version code and is appended to the base
+        // version name (see .github/workflows/build-apk.yml).
         versionCode 1
         versionName '1.0'
     }

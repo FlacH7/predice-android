@@ -10,8 +10,9 @@ import java.util.Locale
  * Personal prediction engine — n-gram model (1/2/3) with backoff.
  *
  * Learns what you write as-is: spanglish, anglicisms, language mixes.
- * It never corrects. Everything is stored locally (SharedPreferences) — the
- * app has no internet permission, so nothing leaves the device.
+ * It never corrects. Everything is stored locally (SharedPreferences) and
+ * never touches the network — the app's only internet use is the daily
+ * update check (UpdateChecker), which knows nothing about this model.
  */
 class PredictorEngine(private val context: Context) {
 
