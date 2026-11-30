@@ -2,6 +2,7 @@ package com.predice.app
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.BroadcastReceiver
 import android.content.Intent
 import android.graphics.Typeface
 import android.os.Bundle
@@ -17,6 +18,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import com.predice.ime.PredictorEngine
+import com.predice.ime.UpdateChecker
 
 /**
  * predice_ panel — what your messages say about you.
@@ -51,6 +53,16 @@ class MainActivity : Activity() {
         super.onResume()
         engine.load()
         refresh()
+        // daily update check; repaint if a newer release shows up
+        if (UpdateChecker.dueToday(this)) {
+            UpdateChecker.checkAsync(this) { runOnUiThread { refresh() } }
+        }
+    }
+
+    override fun onDestroy() {
+        updateReceiver?.let { try { unregisterReceiver(it) } catch (_: Exception) {} }
+        updateReceiver = null
+        super.onDestroy()
     }
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
@@ -107,11 +119,63 @@ class MainActivity : Activity() {
     // ---- dynamic UI ----
 
     private var dynamicSection: LinearLayout? = null
+    private var updateReceiver: BroadcastReceiver? = null
 
     private fun refresh() {
         dynamicSection?.let { root.removeView(it) }
         val sec = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         dynamicSection = sec
+
+        // ---- update banner (sits above everything else when a newer
+        //      signed release exists in the repo) ----
+        if (UpdateChecker.updateAvailable(this)) {
+            sec.addView(LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setBackgroundColor(peach)
+                setPadding(dp(16), dp(14), dp(16), dp(14))
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { setMargins(0, 0, 0, dp(12)) }
+
+                addView(mono(TextView(context).apply {
+                    text = "ACTUALIZACIÓN DISPONIBLE"
+                    textSize = 11f
+                    setTextColor(peachInk)
+                    letterSpacing = 0.15f
+                }))
+                addView(mono(TextView(context).apply {
+                    text = "predice_ ${UpdateChecker.latestTag(context)}"
+                    textSize = 28f
+                    setTypeface(typeface, Typeface.BOLD)
+                    setTextColor(peachInk)
+                    setPadding(0, dp(4), 0, dp(4))
+                }))
+                addView(TextView(context).apply {
+                    text = "Toca para descargarla. Android te pedirá confirmar la instalación; tu modelo y tus estadísticas se conservan."
+                    textSize = 13f
+                    setTextColor(peachInk)
+                    setPadding(0, 0, 0, dp(8))
+                })
+                addView(mono(Button(context).apply {
+                    text = "Descargar e instalar"
+                    isAllCaps = false
+                    textSize = 13f
+                    setTextColor(paper)
+                    setBackgroundColor(peachInk)
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT, dp(48)
+                    ).apply { setMargins(0, dp(4), 0, dp(4)) }
+                    setOnClickListener {
+                        updateReceiver = UpdateChecker.downloadAndInstall(this@MainActivity)
+                        Toast.makeText(
+                            context,
+                            "Descargando… el instalador se abrirá al terminar.",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                }))
+            })
+        }
 
         // ---- model status ----
         sec.addView(panel().apply {
@@ -358,7 +422,7 @@ class MainActivity : Activity() {
         sec.addView(sectionTitle("Tus datos"))
         sec.addView(panel().apply {
             addView(TextView(context).apply {
-                text = "Todo el aprendizaje ocurre en tu teléfono. La app no tiene permiso de internet: nada sale del dispositivo. Los campos de contraseña nunca se registran."
+                text = "Todo el aprendizaje ocurre en tu teléfono. La única conexión de la app es comprobar una vez al día si hay una versión nueva en GitHub (y descargarla solo si tú la pides): nada de lo que escribes sale del dispositivo. Los campos de contraseña nunca se registran."
                 textSize = 13f
                 setTextColor(paperDim)
                 setPadding(0, 0, 0, dp(10))
