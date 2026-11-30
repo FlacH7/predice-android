@@ -9,7 +9,30 @@ new version cycle gets its own entry here. CI stamps every build with the
 run number: tag `v<N>`, version name `<base>.<N>` (the base version lives in
 `app/build.gradle`), so Android updates always move forward.
 
-## [1.1.1] — Unreleased
+## [1.1.2] — Unreleased
+
+Update-panel polish cycle.
+
+### Added
+
+- **Download progress bar**: tapping «Descargar e instalar» now shows a
+  live progress bar with percentage right in the update banner, polled
+  from the system DownloadManager (a local query — no extra network
+  use, still no notifications).
+- **In-place check result**: the «Actualizaciones» section answers
+  directly under «Buscar actualizaciones» — the found version plus an
+  «Actualizar ahora» shortcut, or «Ya tienes la última versión» — so
+  there is no need to scroll up to the banner.
+
+### Changed
+
+- **Full version everywhere**: the update banner and the keyboard-bar
+  notice now show the complete version name (e.g. `1.1.2.22`) instead
+  of the bare tag (`v22`), matching the version shown in the
+  «Actualizaciones» section. The checker stores it from the release
+  title.
+
+## [1.1.1] — 2026-12-01
 
 Math and Greek symbols cycle.
 

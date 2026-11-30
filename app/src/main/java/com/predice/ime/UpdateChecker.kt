@@ -43,6 +43,17 @@ object UpdateChecker {
 
     fun latestCode(ctx: Context): Int = prefs(ctx).getInt("latest_code", 0)
     fun latestTag(ctx: Context): String = prefs(ctx).getString("latest_tag", "") ?: ""
+
+    /**
+     * Full version name of the latest release (e.g. "1.1.2.22"), stored
+     * from the release title «predice_ X.Y.Z.N». Falls back to the tag
+     * ("v22") for checks made before this accessor existed.
+     */
+    fun latestVersion(ctx: Context): String {
+        val v = prefs(ctx).getString("latest_version", "") ?: ""
+        return if (v.isEmpty()) latestTag(ctx) else v
+    }
+
     fun updateAvailable(ctx: Context): Boolean = latestCode(ctx).toLong() > currentCode(ctx)
 
     /** True once per calendar day: the check fires on first use after midnight. */
@@ -78,6 +89,9 @@ object UpdateChecker {
                 val o = JSONObject(body)
                 val tag = o.optString("tag_name")
                 val code = tag.filter { it.isDigit() }.toIntOrNull() ?: 0
+                // CI titles its releases «predice_ X.Y.Z.N»; keep the full
+                // version name so the UI can show it instead of bare tags
+                val version = o.optString("name").removePrefix("predice_").trim()
                 var apkUrl = ""
                 val assets = o.optJSONArray("assets")
                 if (assets != null) for (i in 0 until assets.length()) {
@@ -91,6 +105,7 @@ object UpdateChecker {
                     prefs(ctx).edit()
                         .putInt("latest_code", code)
                         .putString("latest_tag", tag)
+                        .putString("latest_version", version)
                         .putString("apk_url", apkUrl)
                         .apply()
                 }
@@ -110,16 +125,18 @@ object UpdateChecker {
         if (url.isEmpty()) return null
         val dm = activity.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
         val req = DownloadManager.Request(Uri.parse(url))
-            .setTitle("predice_ ${latestTag(activity)}")
+            .setTitle("predice_ ${latestVersion(activity)}")
             .setMimeType("application/vnd.android.package-archive")
             .setDestinationInExternalFilesDir(activity, null, "predice-update.apk")
             // hidden on purpose: the user asked for no notifications, ever
             .setNotificationVisibility(DownloadManager.Request.VISIBILITY_HIDDEN)
         val id = dm.enqueue(req)
+        prefs(activity).edit().putLong("download_id", id).apply()
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(c: Context, i: Intent) {
                 if (i.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L) != id) return
                 try { activity.unregisterReceiver(this) } catch (_: Exception) {}
+                prefs(c).edit().putInt("download_progress", -1).apply()
                 val uri = dm.getUriForDownloadedFile(id) ?: return
                 val install = Intent(Intent.ACTION_VIEW)
                     .setDataAndType(uri, "application/vnd.android.package-archive")
@@ -136,6 +153,39 @@ object UpdateChecker {
         else
             activity.registerReceiver(receiver, filter)
         return receiver
+    }
+
+    /** Id of the in-flight download, or -1 if none was started from the app. */
+    fun activeDownloadId(ctx: Context): Long = prefs(ctx).getLong("download_id", -1L)
+
+    /**
+     * Progress of the in-flight download: 0..100 while running, -1 once it
+     * finishes (the system installer takes over) or on failure. Polling the
+     * DownloadManager is local — it never touches the network.
+     */
+    fun downloadProgress(ctx: Context): Int {
+        val id = prefs(ctx).getLong("download_id", -1L)
+        if (id < 0) return -1
+        val dm = ctx.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+        return try {
+            val c = dm.query(DownloadManager.Query().setFilterById(id))
+            c.use {
+                if (!it.moveToFirst()) return -1
+                when (it.getInt(it.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))) {
+                    DownloadManager.STATUS_RUNNING, DownloadManager.STATUS_PAUSED,
+                    DownloadManager.STATUS_PENDING -> {
+                        val soFar = it.getLong(
+                            it.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR))
+                        val total = it.getLong(
+                            it.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES))
+                        if (total > 0) ((soFar * 100) / total).toInt() else 0
+                    }
+                    else -> -1 // successful / failed: the installer or a retry takes over
+                }
+            }
+        } catch (_: Exception) {
+            -1
+        }
     }
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
