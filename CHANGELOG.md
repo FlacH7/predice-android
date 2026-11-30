@@ -39,3 +39,13 @@ The first installable version. Everything so far lives here.
 - **CI**: every push builds the APK on GitHub Actions; with the release
   secrets configured it signs it with the release keystore and publishes a
   GitHub release `v<N>` per run.
+
+### Fixed
+
+- The app declared its main screen as `.MainActivity`, which Android
+  resolved against the `com.predice.ime` namespace — but the class lives
+  in `com.predice.app`, so the app closed instantly on launch
+  (ClassNotFoundException). The activity is now fully qualified
+  (`com.predice.app.MainActivity`). Compilation never caught it because
+  manifest class names are not checked at build time; it surfaced on the
+  first real install (v1.0.12).

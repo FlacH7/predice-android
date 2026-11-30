@@ -17,9 +17,11 @@
         android:allowBackup="true"
         android:supportsRtl="true">
 
-        <!-- Panel de métricas -->
+        <!-- Panel de métricas (fully qualified: ".MainActivity" would
+             resolve against the com.predice.ime namespace and the class
+             actually lives in com.predice.app) -->
         <activity
-            android:name=".MainActivity"
+            android:name="com.predice.app.MainActivity"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
