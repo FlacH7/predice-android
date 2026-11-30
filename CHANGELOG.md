@@ -49,9 +49,15 @@ The first installable version. Everything so far lives here.
   (`com.predice.app.MainActivity`). Compilation never caught it because
   manifest class names are not checked at build time; it surfaced on the
   first real install (v1.0.12).
-- Keyboard never appeared when set as default IME: the key styles carried
-  `android:insetTop`/`android:insetBottom`, attributes that are invalid in
-  a plain style and crash view inflation on some OEM ROMs (MIUI/HyperOS
-  included). All key styling was already done in code in
-  `PrediceIME.key()`; the XML styles are now documented as dead and the
-  offending attributes are gone, so keyboard inflation is safe.
+- Keyboard never appeared when set as default IME: on some devices (seen
+  on a Redmi Note 15 Pro with HyperOS) the system calls the service's
+  `onStartInput()` BEFORE `onCreateInputView()`, and the service touched
+  the candidate-bar views — still-uninitialized `lateinit` properties —
+  dying with `UninitializedPropertyAccessException` before the keyboard
+  could ever show (uninstalling brought the stock keyboard back). All
+  view access from `onStartInput()` is now guarded until the input view
+  exists, and the bar re-syncs the moment the view is created. Found via
+  adb logcat on v1.0.14. Separately, the dead `insetTop`/`insetBottom`
+  attributes were removed from the unused key styles as cleanup (all key
+  styling lives in `PrediceIME.key()`); that change alone did NOT fix
+  the crash, contrary to what was first believed.

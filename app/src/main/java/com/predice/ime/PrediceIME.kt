@@ -109,6 +109,10 @@ class PrediceIME : InputMethodService() {
 
         loadLayouts()
         buildKeys()
+        // reflect the model state on the bar right away — a prior
+        // onStartInput may have skipped updateCandidates() because the
+        // view did not exist yet
+        updateCandidates()
         return view
     }
 
@@ -226,10 +230,11 @@ class PrediceIME : InputMethodService() {
             (attribute.inputType and (InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or
                 InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS)) != 0
 
-        // the user may have changed languages in the panel: reload and rebuild
+        // the user may have changed languages in the panel: reload and rebuild.
+        // Guarded because onStartInput can fire before onCreateInputView
+        // (updateShiftVisual() no-ops on its own when rows are not ready)
         loadLayouts()
         if (::rows.isInitialized) buildKeys()
-        else updateShiftVisual()
 
         // re-sync with any text already in the field
         resyncFromField()
@@ -458,6 +463,13 @@ class PrediceIME : InputMethodService() {
     // ---- predictions ----
 
     private fun updateCandidates() {
+        // The input view may not exist yet: on some devices (seen on
+        // MIUI/HyperOS) the system calls onStartInput BEFORE
+        // onCreateInputView, and touching these lateinit views killed the
+        // IME with UninitializedPropertyAccessException before it could
+        // ever appear. Bail out; onCreateInputView re-syncs the bar.
+        if (!::candidatesRow.isInitialized) return
+
         // pinyin composition: the bar shows hanzi, independent of the model
         if (pinyinMode && pinyinBuf.isNotEmpty() && !passwordField) {
             candidatesRow.visibility = View.VISIBLE
