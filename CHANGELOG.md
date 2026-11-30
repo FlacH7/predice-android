@@ -9,7 +9,25 @@ new version cycle gets its own entry here. CI stamps every build with the
 run number: tag `v<N>`, version name `<base>.<N>` (the base version lives in
 `app/build.gradle`), so Android updates always move forward.
 
-## [1.1.0] — Unreleased
+## [1.1.1] — Unreleased
+
+Math and Greek symbols cycle.
+
+### Added
+
+- **Math symbols page (3/4)**: digits row pinned on top like the other
+  symbol pages; below, relations and operations `− ÷ = ≠ ± < ≤ > ≥ ≈`
+  and ``^ √ ∞ ∑ ∏ ∫ ∂ π φ`` — ^ as the power key, a proper minus sign
+  (U+2212, distinct from the hyphen on page 1), and the constants π and
+  φ (e and i are typed from the letter pages).
+- **Greek & friends page (4/4)**: the only page without the digits row —
+  the 24-letter Greek alphabet needs the space. Full lowercase `α`–`ω`,
+  the math-flavoured capitals `Δ Σ Ω Θ` and Hebrew aleph `ℵ`.
+- **Page cycling**: the symbols toggle now walks 1 → 2 → 3 → 4 → 1 and
+  shows its destination («2/4», «3/4», «4/4», «1/4»); «ABC» still returns
+  to letters from any page, and ⌫ keeps its place at the end of row 3.
+
+## [1.1.0] — 2026-12-01
 
 The first feature cycle after the initial release.
 
