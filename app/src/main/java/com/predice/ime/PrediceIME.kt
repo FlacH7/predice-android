@@ -1,14 +1,18 @@
 package com.predice.ime
 
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.inputmethodservice.InputMethodService
 import android.os.Handler
 import android.os.Looper
 import android.text.InputType
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.widget.Button
 import android.widget.LinearLayout
+import android.widget.PopupWindow
 import android.widget.TextView
 
 /**
@@ -19,17 +23,19 @@ import android.widget.TextView
  * Learning is 100% on-device; the only network use is the daily
  * update check (see UpdateChecker).
  *
- * Configurable layouts (ES / EN / 中文 pinyin) via the 🌐 key,
- * a numbers/symbols page (?123 ↔ ABC) and a real pinyin mode:
+ * Configurable layouts (ES / EN / 中文 pinyin) via the 🌐 key, long-press
+ * accent variants (á é í ó ú ü — plus ñ on the EN layout), two numbers &
+ * symbols pages (?123 ↔ ABC, «2/2» ↔ «1/2») and a real pinyin mode:
  * type "ni", the bar shows 你 as a candidate, and the model learns
  * your Chinese characters too.
  */
 class PrediceIME : InputMethodService() {
 
-    private enum class Page { LETTERS, SYMBOLS }
+    private enum class Page { LETTERS, SYMBOLS, SYMBOLS2 }
 
     private enum class KeyKind {
-        LETTER, SYMBOL, SEP, SPACE, ENTER, SHIFT, BACKSPACE, GLOBE, TO_SYMBOLS, TO_LETTERS
+        LETTER, SYMBOL, SEP, SPACE, ENTER, SHIFT, BACKSPACE, GLOBE,
+        TO_SYMBOLS, TO_LETTERS, SYMBOL_PAGE_TOGGLE
     }
 
     private lateinit var engine: PredictorEngine
@@ -45,6 +51,9 @@ class PrediceIME : InputMethodService() {
     private lateinit var rows: List<LinearLayout>
     private var shiftKeys = ArrayList<Button>()
     private var letterKeys = ArrayList<Button>()
+
+    // long-press accent popup (at most one at a time)
+    private var variantPopup: PopupWindow? = null
 
     // ---- layouts / pages ----
     private var layouts: List<KbLayout> = listOf(KeyboardLayouts.ES)
@@ -136,14 +145,26 @@ class PrediceIME : InputMethodService() {
             l.rows[2].forEach { rows[2].addView(key(it, KeyKind.LETTER)) }
             rows[2].addView(key("⌫", KeyKind.BACKSPACE, wide = true))
         } else {
-            KeyboardLayouts.SYMBOL_ROWS[0].forEach { rows[0].addView(key(it, KeyKind.SYMBOL)) }
-            KeyboardLayouts.SYMBOL_ROWS[1].forEach { rows[1].addView(key(it, KeyKind.SYMBOL)) }
-            KeyboardLayouts.SYMBOL_ROWS[2].forEach { rows[2].addView(key(it, KeyKind.SYMBOL)) }
+            val sym = if (page == Page.SYMBOLS) KeyboardLayouts.SYMBOL_ROWS
+            else KeyboardLayouts.SYMBOL_ROWS_2
+            sym[0].forEach { rows[0].addView(key(it, KeyKind.SYMBOL)) }
+            sym[1].forEach { rows[1].addView(key(it, KeyKind.SYMBOL)) }
+            sym[2].forEach { rows[2].addView(key(it, KeyKind.SYMBOL)) }
             rows[2].addView(key("⌫", KeyKind.BACKSPACE, wide = true))
         }
 
-        // bottom row: identical on both pages except the ?123 / ABC toggle
+        // bottom row: identical on all pages except the page toggles —
+        // symbols pages also carry the «2/2» ↔ «1/2» switch
         rows[3].addView(key("🌐 " + currentLayout.label, KeyKind.GLOBE, wide = true))
+        if (page != Page.LETTERS) {
+            rows[3].addView(
+                key(
+                    if (page == Page.SYMBOLS) "2/2" else "1/2",
+                    KeyKind.SYMBOL_PAGE_TOGGLE,
+                    wide = true
+                )
+            )
+        }
         rows[3].addView(
             key(
                 if (page == Page.LETTERS) "?123" else "ABC",
@@ -182,6 +203,11 @@ class PrediceIME : InputMethodService() {
                 b.tag = label
                 letterKeys.add(b)
                 b.setOnClickListener { onLetter(label) }
+                // long-press: accent variants for this layout (á é í ó ú ü, ñ in EN)
+                val vars = KeyboardLayouts.variants(currentLayout.id, label)
+                if (vars.isNotEmpty()) {
+                    b.setOnLongClickListener { showVariants(b, vars); true }
+                }
             }
             KeyKind.SYMBOL -> b.setOnClickListener { onSymbol(label) }
             KeyKind.SEP -> b.setOnClickListener { onSeparator(label) }
@@ -195,6 +221,9 @@ class PrediceIME : InputMethodService() {
             KeyKind.GLOBE -> b.setOnClickListener { onGlobe() }
             KeyKind.TO_SYMBOLS -> b.setOnClickListener { switchPage(Page.SYMBOLS) }
             KeyKind.TO_LETTERS -> b.setOnClickListener { switchPage(Page.LETTERS) }
+            KeyKind.SYMBOL_PAGE_TOGGLE -> b.setOnClickListener {
+                switchPage(if (page == Page.SYMBOLS) Page.SYMBOLS2 else Page.SYMBOLS)
+            }
         }
         return b
     }
@@ -215,6 +244,62 @@ class PrediceIME : InputMethodService() {
             ) handler.removeCallbacks(repeat)
             false
         }
+    }
+
+    // ---- long-press accent variants ----
+
+    /**
+     * Small strip shown above the pressed key with its variants
+     * (á é í ó ú ü…); tapping one commits it, respecting caps.
+     */
+    private fun showVariants(anchor: Button, variants: List<String>) {
+        variantPopup?.dismiss()
+        val strip = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setBackgroundResource(R.drawable.candidate_bg)
+            setPadding(dp(4f), dp(4f), dp(4f), dp(4f))
+        }
+        variants.forEach { v ->
+            strip.addView(Button(this).apply {
+                text = if (caps) v.uppercase() else v
+                isAllCaps = false
+                textSize = 18f
+                setTextColor(0xFFF5F2EE.toInt())
+                setBackgroundResource(R.drawable.key_bg)
+                setMinimumWidth(0)
+                setMinimumHeight(0)
+                setPadding(0, 0, 0, 0)
+                layoutParams = LinearLayout.LayoutParams(dp(44f), dp(48f)).apply {
+                    marginStart = dp(2f)
+                    marginEnd = dp(2f)
+                }
+                setOnClickListener {
+                    variantPopup?.dismiss()
+                    onLetter(v)
+                }
+            })
+        }
+        val popup = PopupWindow(
+            strip,
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+            false
+        )
+        // a background is required so a touch outside dismisses the popup
+        popup.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        popup.isOutsideTouchable = true
+        popup.elevation = dp(6f).toFloat()
+        variantPopup = popup
+        // center the strip above the pressed key
+        strip.measure(
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+        )
+        popup.showAsDropDown(
+            anchor,
+            (anchor.width - strip.measuredWidth) / 2,
+            -anchor.height - strip.measuredHeight - dp(6f)
+        )
     }
 
     // ---- text-field lifecycle ----
@@ -261,6 +346,7 @@ class PrediceIME : InputMethodService() {
     }
 
     override fun onFinishInput() {
+        variantPopup?.dismiss()
         super.onFinishInput()
         engine.saveIfDirty()
     }
@@ -330,6 +416,7 @@ class PrediceIME : InputMethodService() {
     }
 
     private fun onGlobe() {
+        variantPopup?.dismiss()
         dropPinyinBuf()
         layoutIndex = (layoutIndex + 1) % layouts.size
         KeyboardLayouts.saveIndex(this, layoutIndex)
@@ -338,6 +425,7 @@ class PrediceIME : InputMethodService() {
     }
 
     private fun switchPage(p: Page) {
+        variantPopup?.dismiss()
         dropPinyinBuf()
         page = p
         buildKeys()
