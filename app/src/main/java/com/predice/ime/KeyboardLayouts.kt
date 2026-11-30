@@ -45,14 +45,38 @@ object KeyboardLayouts {
     )
 
     /**
-     * Symbols page 2 («2/2» on page 1 opens it, «1/2» here takes you back;
-     * «ABC» returns to letters from either page). Both pages keep the
-     * digits row in the exact same position.
+     * Symbols page 2. The «n/4» key cycles 1 → 2 → 3 → 4 → 1 and «ABC»
+     * returns to letters from any page. Pages 1-3 keep the digits row in
+     * the exact same position.
      */
     val SYMBOL_ROWS_2: List<List<String>> = listOf(
         listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0"),
         listOf("<", ">", "{", "}", "[", "]", "^", "~", "`", "|"),
         listOf("\\", "€", "¡", "¿", "°", "×", "©", "®", "™"),
+    )
+
+    /**
+     * Math symbols page 3. Digits row pinned on top like pages 1-2, then
+     * relations/operations and the usual constants. ^ duplicates page 2
+     * on purpose (it is the power key here); π and φ also live on the
+     * Greek page. e and i are typed from the letter pages.
+     */
+    val SYMBOL_ROWS_3: List<List<String>> = listOf(
+        listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0"),
+        listOf("−", "÷", "=", "≠", "±", "<", "≤", ">", "≥", "≈"),
+        listOf("^", "√", "∞", "∑", "∏", "∫", "∂", "π", "φ"),
+    )
+
+    /**
+     * Greek & friends page 4. The only page WITHOUT the digits row: the
+     * 24-letter Greek alphabet needs the space — full lowercase, the
+     * math-flavoured capitals (Δ Σ Ω Θ) and Hebrew aleph (ℵ). Digits stay
+     * one page away on pages 1-3.
+     */
+    val SYMBOL_ROWS_4: List<List<String>> = listOf(
+        listOf("α", "β", "γ", "δ", "ε", "ζ", "η", "θ", "ι", "κ"),
+        listOf("λ", "μ", "ν", "ξ", "ο", "π", "ρ", "σ", "τ", "υ"),
+        listOf("φ", "χ", "ψ", "ω", "ℵ", "Δ", "Σ", "Ω", "Θ"),
     )
 
     // long-press variants for letter keys; the pinyin layout has none
