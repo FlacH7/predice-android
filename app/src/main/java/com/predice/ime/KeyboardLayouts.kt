@@ -37,12 +37,43 @@ object KeyboardLayouts {
 
     val ALL = listOf(ES, EN, ZH)
 
-    /** Numbers & symbols page (?123). The IME appends ⌫ at the end of row 3. */
+    /** Numbers & symbols page 1 (?123). The IME appends ⌫ at the end of row 3. */
     val SYMBOL_ROWS: List<List<String>> = listOf(
         listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0"),
         listOf("@", "#", "$", "%", "&", "*", "-", "+", "(", ")"),
         listOf("=", "/", "_", ":", ";", "\"", "'", "!", "?"),
     )
+
+    /**
+     * Symbols page 2 («2/2» on page 1 opens it, «1/2» here takes you back;
+     * «ABC» returns to letters from either page). Both pages keep the
+     * digits row in the exact same position.
+     */
+    val SYMBOL_ROWS_2: List<List<String>> = listOf(
+        listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0"),
+        listOf("<", ">", "{", "}", "[", "]", "^", "~", "`", "|"),
+        listOf("\\", "€", "¡", "¿", "°", "×", "©", "®", "™"),
+    )
+
+    // long-press variants for letter keys; the pinyin layout has none
+    // (its letters compose pinyin instead of producing accented text)
+    private val ACCENTS_ES = mapOf(
+        "a" to listOf("á"),
+        "e" to listOf("é"),
+        "i" to listOf("í"),
+        "o" to listOf("ó"),
+        "u" to listOf("ú", "ü"),
+    )
+
+    // the EN layout has no ñ key, so it also gets n → ñ (spanglish-friendly)
+    private val ACCENTS_EN = ACCENTS_ES + ("n" to listOf("ñ"))
+
+    /** Long-press variants for a letter key of [layoutId]; empty = none. */
+    fun variants(layoutId: String, key: String): List<String> = when (layoutId) {
+        "es" -> ACCENTS_ES[key].orEmpty()
+        "en" -> ACCENTS_EN[key].orEmpty()
+        else -> emptyList()
+    }
 
     private const val PREFS = "predice_settings"
 

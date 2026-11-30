@@ -48,6 +48,9 @@ object UpdateChecker {
     /** True once per calendar day: the check fires on first use after midnight. */
     fun dueToday(ctx: Context): Boolean = prefs(ctx).getString("last_check", "") != today()
 
+    /** Date (yyyy-MM-dd) of the last update check, or "" if it never ran. */
+    fun lastCheck(ctx: Context): String = prefs(ctx).getString("last_check", "") ?: ""
+
     /** True while the keyboard-bar notice has not been shown today. */
     fun bannerDueToday(ctx: Context): Boolean =
         prefs(ctx).getString("banner_seen", "") != today()

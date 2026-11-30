@@ -9,7 +9,29 @@ new version cycle gets its own entry here. CI stamps every build with the
 run number: tag `v<N>`, version name `<base>.<N>` (the base version lives in
 `app/build.gradle`), so Android updates always move forward.
 
-## [1.0] — Unreleased
+## [1.1.0] — Unreleased
+
+The first feature cycle after the initial release.
+
+### Added
+
+- **Accented vowels on long-press**: holding a vowel pops its variants up
+  above the key — ES: á é í ó ú ü; EN: the same plus n → ñ (the EN layout
+  has no ñ key). Caps are respected. The pinyin layout has no variants:
+  its letters compose pinyin instead.
+- **Second symbols page**: «2/2» on the first symbols page opens a second
+  one, «1/2» takes you back, and «ABC» returns to letters from either
+  page. Both pages keep the digits row in the same position. Page 2:
+  ``< > { } [ ] ^ ~ ` | \ € ¡ ¿ ° × © ® ™``.
+- **Manual update check**: new "Actualizaciones" section in the panel with
+  the installed version, the last check date and a «Buscar
+  actualizaciones» button — the automatic daily check still runs.
+- **Feedback from the app**: «Reportar un problema» / «Sugerir una idea»
+  open a pre-filled GitHub issue draft in the browser (app version,
+  device and Android version included). The app sends nothing by itself;
+  no tokens, no new permissions.
+
+## [1.0] — 2026-11-30
 
 The first installable version. Everything so far lives here.
 

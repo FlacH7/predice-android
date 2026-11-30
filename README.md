@@ -5,17 +5,25 @@ Telegram, notes or any other app**. It predicts your next word in the
 candidate bar; the app itself is just the panel where you check your stats.
 
 **100% local by design.** The only internet connection the app ever makes
-is the update check: once a day it reads this repo's public releases and,
-only if you tap the banner, downloads the new APK. Nothing you type ever
-leaves the phone. Password fields are never recorded.
+is the update check: once a day (or when you tap «Buscar actualizaciones»)
+it reads this repo's public releases and, only if you tap the banner,
+downloads the new APK. The feedback buttons simply open a pre-filled
+GitHub issue draft in your browser — the app sends nothing by itself.
+Nothing you type ever leaves the phone. Password fields are never
+recorded.
 
 ## How it works
 
 - **Keyboard (`PrediceIME`)**: Gboard-style configurable layouts — **ES (with
   ñ)**, **EN** and **中文 (pinyin)** — cycled with the **🌐** key. You enable
-  or disable them in the app panel. The **?123** key opens the **numbers and
-  symbols page** (`1-0`, `@ # $ % & * ( ) _ + = / : ; " ' ! ?`) and **ABC**
-  switches back to letters.
+  or disable them in the app panel.
+- **Accents on long-press**: hold a vowel and its variants pop up above the
+  key — ES: `á é í ó ú ü`; EN: the same plus `n → ñ` (the EN layout has no
+  ñ key). Caps are respected. The pinyin layout has no variants.
+- **Two symbols pages**: **?123** opens page 1 (`1-0`, `@ # $ % & * - + ( )`,
+  `= / _ : ; " ' ! ?`); **«2/2»** opens page 2 (``< > { } [ ] ^ ~ ` | \ € ¡
+  ¿ ° × © ® ™``) and **«1/2»** takes you back. Both pages keep the digits
+  row in the same position, and **ABC** returns to letters from either.
 - **Real pinyin mode**: with the 中文 layout active you type a syllable
   (`ni`, `hao`, `zhong`…) and the candidate bar shows the **most frequent
   hanzi** (你, 好, 中…). Space accepts the first candidate; `nv`/`lv` cover
@@ -43,14 +51,17 @@ leaves the phone. Password fields are never recorded.
   accents), your most used words, favorite two-word turns, **set phrases**
   (trigrams) and **filler words** (frequent short words minus function
   words). Plus: model status, **keyboard language** toggles (ES / EN / 中文),
-  JSON export/import of the model and a full wipe.
+  an **updates** section with manual check, **feedback** buttons, JSON
+  export/import of the model and a full wipe.
 
 ## Updates (self-updating)
 
 The app updates itself from this repo's GitHub releases:
 
 - Once a day (first use after midnight) the app reads the **latest release**
-  through the public GitHub API. That is the only network request it makes.
+  through the public GitHub API; the «Buscar actualizaciones» button in the
+  panel forces the same check on demand. That is the only network request
+  the app makes.
 - If a newer version exists, a banner appears in the panel — and once a day,
   for a few seconds, in the keyboard bar. **No notifications, ever.**
 - Tapping **«Descargar e instalar»** downloads the APK with the system
@@ -69,6 +80,16 @@ The app updates itself from this repo's GitHub releases:
 
 The release keystore lives only as GitHub Actions secrets
 (`KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_PASSWORD`, `KEY_ALIAS`).
+
+## Feedback
+
+The panel has two buttons — **«Reportar un problema»** and **«Sugerir una
+idea»** — that open a **pre-filled GitHub issue draft** in your browser:
+app version, device and Android version are already filled in, you just
+describe what happened and hit submit (a GitHub account is needed, since
+issues live in this repo). The app itself sends nothing: it is just a URL,
+no token and no extra permissions — the "internet only for updates" rule
+stays intact.
 
 ## Install & enable
 
@@ -108,20 +129,23 @@ be updated by a release build (different signature).
 ```
 app/src/main/java/com/predice/ime/
     PrediceIME.kt          → keyboard service: dynamic key construction,
-                             letters/symbols pages, language cycling (🌐),
-                             pinyin mode, live training, password detection
+                             letters/symbols pages (2/2 ↔ 1/2), long-press
+                             accent popup, language cycling (🌐), pinyin
+                             mode, live training, password detection
     PredictorEngine.kt     → n-gram engine + statistics (hours, punctuation,
                              diversity, filler words…) + persistence
                              (SharedPreferences, exportable JSON)
-    UpdateChecker.kt       → daily update check against GitHub releases +
-                             DownloadManager install flow (the only code
-                             that touches the network)
-    KeyboardLayouts.kt     → ES / EN / 中文 layouts, symbols page and
-                             enabled-language preferences
+    UpdateChecker.kt       → daily + manual update check against GitHub
+                             releases + DownloadManager install flow (the
+                             only code that touches the network)
+    KeyboardLayouts.kt     → ES / EN / 中文 layouts, both symbols pages,
+                             long-press accent tables and enabled-language
+                             preferences
     PinyinData.kt          → pinyin → hanzi table (406 syllables, ordered
                              by frequency)
 app/src/main/java/com/predice/app/
-    MainActivity.kt        → metrics panel + update banner + model management
+    MainActivity.kt        → metrics panel + update banner & manual check +
+                             feedback buttons + model management
 app/src/main/res/
     layout/keyboard_view.xml → empty rows (filled by the IME) +
                                candidate/training bar
@@ -132,18 +156,20 @@ web/                       → original web prototype (historical; the app is
 
 ## Changelog
 
-Release history lives in [`CHANGELOG.md`](CHANGELOG.md). Until the first
-signed release ships, everything is part of 1.0.
+Release history lives in [`CHANGELOG.md`](CHANGELOG.md): 1.0 is the first
+published release; new cycles (1.1.0 and on) get their own entries.
 
 ## Honest notes & limits
 
 - The model does not "unlearn": deleting text does not subtract training (it
   is incremental by design). To start over, use «Borrar todo».
 - The update checker is the only internet user in the app; the model, the
-  stats and everything you type stay on the device.
+  stats and everything you type stay on the device. The feedback buttons
+  just open a URL in your browser — the app sends nothing itself.
 - In pinyin mode every confirmed hanzi trains as a token; discarding a
   composition without confirming (switching language or page) trains nothing.
 - All statistics count from first use of the app; the model format keeps
   older saved data compatible.
-- The main punctuation (`,`, `.`, space, enter) has its own key; the rest of
-  the symbols live on the `?123` page.
+- The main punctuation (`,`, `.`, space, enter) has its own key; accented
+  vowels appear on long-press; the rest of the symbols live on the two
+  `?123` pages.
