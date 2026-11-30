@@ -218,12 +218,12 @@ class PrediceIME : InputMethodService() {
         super.onStartInput(attribute, restarting)
         passwordField = isPassword(attribute)
         noSuggestField = passwordField ||
-            (attribute.inputType and InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS) != 0
+            (attribute.inputType and EditorInfo.TYPE_TEXT_FLAG_NO_SUGGESTIONS) != 0
 
-        val base = attribute.inputType and InputType.TYPE_MASK_CLASS
-        caps = base == InputType.TYPE_TEXT_CLASS &&
-            (attribute.inputType and (InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or
-                InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS)) != 0
+        val base = attribute.inputType and EditorInfo.TYPE_MASK_CLASS
+        caps = base == EditorInfo.TYPE_TEXT_CLASS &&
+            (attribute.inputType and (EditorInfo.TYPE_TEXT_FLAG_CAP_SENTENCES or
+                EditorInfo.TYPE_TEXT_FLAG_CAP_CHARACTERS)) != 0
 
         // the user may have changed languages in the panel: reload and rebuild
         loadLayouts()
@@ -247,14 +247,14 @@ class PrediceIME : InputMethodService() {
     }
 
     private fun isPassword(info: EditorInfo): Boolean {
-        val variation = info.inputType and InputType.TYPE_MASK_VARIATION
-        val base = info.inputType and InputType.TYPE_MASK_CLASS
-        return (base == InputType.TYPE_TEXT_CLASS &&
-            (variation == InputType.TYPE_TEXT_VARIATION_PASSWORD ||
-                variation == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD ||
-                variation == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD)) ||
-            (base == InputType.TYPE_NUMBER_CLASS &&
-                variation == InputType.TYPE_NUMBER_VARIATION_PASSWORD)
+        val variation = info.inputType and EditorInfo.TYPE_MASK_VARIATION
+        val base = info.inputType and EditorInfo.TYPE_MASK_CLASS
+        return (base == EditorInfo.TYPE_TEXT_CLASS &&
+            (variation == EditorInfo.TYPE_TEXT_VARIATION_PASSWORD ||
+                variation == EditorInfo.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD ||
+                variation == EditorInfo.TYPE_TEXT_VARIATION_WEB_PASSWORD)) ||
+            (base == EditorInfo.TYPE_NUMBER_CLASS &&
+                variation == EditorInfo.TYPE_NUMBER_VARIATION_PASSWORD)
     }
 
     /** Rebuilds the in-progress word by reading what precedes the cursor. */
