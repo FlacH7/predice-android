@@ -49,3 +49,9 @@ The first installable version. Everything so far lives here.
   (`com.predice.app.MainActivity`). Compilation never caught it because
   manifest class names are not checked at build time; it surfaced on the
   first real install (v1.0.12).
+- Keyboard never appeared when set as default IME: the key styles carried
+  `android:insetTop`/`android:insetBottom`, attributes that are invalid in
+  a plain style and crash view inflation on some OEM ROMs (MIUI/HyperOS
+  included). All key styling was already done in code in
+  `PrediceIME.key()`; the XML styles are now documented as dead and the
+  offending attributes are gone, so keyboard inflation is safe.

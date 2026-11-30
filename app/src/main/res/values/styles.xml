@@ -7,6 +7,13 @@
         <item name="android:windowLightStatusBar">false</item>
     </style>
 
+    <!--
+      Dead styles kept for reference only: PrediceIME.key() sets every one
+      of these properties in code. insetTop/insetBottom are API-21+ Button
+      attributes and are NOT valid in a plain style on all devices — they
+      used to crash keyboard inflation on some OEM ROMs (MIUI included),
+      which is why the buttons are styled programmatically instead.
+    -->
     <style name="KeyBtn">
         <item name="android:layout_width">0dp</item>
         <item name="android:layout_weight">1</item>
@@ -19,8 +26,6 @@
         <item name="android:minWidth">0dp</item>
         <item name="android:minHeight">0dp</item>
         <item name="android:padding">0dp</item>
-        <item name="android:insetTop">0dp</item>
-        <item name="android:insetBottom">0dp</item>
     </style>
 
     <style name="KeyBtnWide" parent="KeyBtn">
