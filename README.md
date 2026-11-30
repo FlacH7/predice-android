@@ -4,9 +4,10 @@ An Android keyboard (IME) that trains **while you type in WhatsApp,
 Telegram, notes or any other app**. It predicts your next word in the
 candidate bar; the app itself is just the panel where you check your stats.
 
-**100% local by design: the app does not even declare the internet
-permission.** Nothing you type ever leaves the phone. Password fields are
-never recorded.
+**100% local by design.** The only internet connection the app ever makes
+is the update check: once a day it reads this repo's public releases and,
+only if you tap the banner, downloads the new APK. Nothing you type ever
+leaves the phone. Password fields are never recorded.
 
 ## How it works
 
@@ -44,9 +45,31 @@ never recorded.
   words). Plus: model status, **keyboard language** toggles (ES / EN / 中文),
   JSON export/import of the model and a full wipe.
 
+## Updates (self-updating)
+
+The app updates itself from this repo's GitHub releases:
+
+- Once a day (first use after midnight) the app reads the **latest release**
+  through the public GitHub API. That is the only network request it makes.
+- If a newer version exists, a banner appears in the panel — and once a day,
+  for a few seconds, in the keyboard bar. **No notifications, ever.**
+- Tapping **«Descargar e instalar»** downloads the APK with the system
+  download manager and opens the Android installer, where you confirm. Your
+  model and stats are preserved across updates.
+- Every CI run stamps `versionCode = <run number>` and publishes a signed
+  release `v<run number>`, so versions increase monotonically and Android
+  accepts each update (same signing key everywhere). Updates always download
+  the full APK — it is tiny, and Android signs apps as a block, so delta
+  patches are not possible outside an app store.
+
+The release keystore lives only as GitHub Actions secrets
+(`KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_PASSWORD`, `KEY_ALIAS`).
+
 ## Install & enable
 
-1. Install the APK (see "Building" below).
+1. Install the APK (see "Building" below). **Always install a release APK
+   signed with the release key** — only those can be updated by the app
+   itself later.
 2. Open **predice_** and tap **«1 · Activar teclado en Ajustes»** → enable
    *predice_* in the keyboard list.
 3. Tap **«2 · Elegir predice_ como teclado»** and pick it.
@@ -57,14 +80,11 @@ never recorded.
 
 ### GitHub Actions (recommended)
 
-The token used to bootstrap this repo could not write to
-`.github/workflows/`, so the workflow lives at `ci/build-apk.yml`. Enable it
-once (1 minute):
-
-1. Open `ci/build-apk.yml` on GitHub → pencil (Edit).
-2. Rename the file to `.github/workflows/build-apk.yml`.
-3. Commit. From then on every push builds the APK: **Actions** tab → *Build
-   APK* run → artifact **predice-debug-apk**.
+Every push to `main` runs `.github/workflows/build-apk.yml`: it stamps the
+version from the run number, builds the release APK, signs it with the
+release keystore (from repo secrets) and publishes a **GitHub release**
+(`v<run number>`) with `predice.apk` attached. Grab it from **Releases** or
+from the run's **predice-release-apk** artifact.
 
 ### Local
 
@@ -74,6 +94,9 @@ Requires JDK 17 and the Android SDK (platform 34):
 gradle assembleDebug
 # APK at app/build/outputs/apk/debug/app-debug.apk
 ```
+
+Debug builds use a throwaway debug key: they install fine, but they cannot
+be updated by a release build (different signature).
 
 ## Structure
 
@@ -85,12 +108,15 @@ app/src/main/java/com/predice/ime/
     PredictorEngine.kt     → n-gram engine + statistics (hours, punctuation,
                              diversity, filler words…) + persistence
                              (SharedPreferences, exportable JSON)
+    UpdateChecker.kt       → daily update check against GitHub releases +
+                             DownloadManager install flow (the only code
+                             that touches the network)
     KeyboardLayouts.kt     → ES / EN / 中文 layouts, symbols page and
                              enabled-language preferences
     PinyinData.kt          → pinyin → hanzi table (406 syllables, ordered
                              by frequency)
 app/src/main/java/com/predice/app/
-    MainActivity.kt        → metrics panel + model management
+    MainActivity.kt        → metrics panel + update banner + model management
 app/src/main/res/
     layout/keyboard_view.xml → empty rows (filled by the IME) +
                                candidate/training bar
@@ -103,8 +129,8 @@ web/                       → original web prototype (historical; the app is
 
 - The model does not "unlearn": deleting text does not subtract training (it
   is incremental by design). To start over, use «Borrar todo».
-- It is a debug APK (signed with the debug certificate): Android will ask
-  you to allow unknown sources when installing.
+- The update checker is the only internet user in the app; the model, the
+  stats and everything you type stay on the device.
 - In pinyin mode every confirmed hanzi trains as a token; discarding a
   composition without confirming (switching language or page) trains nothing.
 - All statistics count from first use of the app; the model format keeps

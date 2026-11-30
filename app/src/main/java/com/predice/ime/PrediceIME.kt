@@ -16,7 +16,8 @@ import android.widget.TextView
  *
  * Trains an n-gram model on every word you type in ANY app
  * (WhatsApp, Telegram, notes…). Password fields are never recorded.
- * No internet permission: all learning lives on the phone.
+ * Learning is 100% on-device; the only network use is the daily
+ * update check (see UpdateChecker).
  *
  * Configurable layouts (ES / EN / 中文 pinyin) via the 🌐 key,
  * a numbers/symbols page (?123 ↔ ABC) and a real pinyin mode:
@@ -233,6 +234,25 @@ class PrediceIME : InputMethodService() {
         // re-sync with any text already in the field
         resyncFromField()
         updateCandidates()
+
+        // daily update check: first field focus after midnight
+        // (password fields are skipped, like everything else)
+        if (!passwordField && UpdateChecker.dueToday(this)) UpdateChecker.checkAsync(this)
+
+        // discreet update notice on the bar: at most once a day, for a few
+        // seconds; any keystroke brings the candidates back immediately
+        if (::trainingPanel.isInitialized &&
+            UpdateChecker.updateAvailable(this) && !passwordField &&
+            UpdateChecker.bannerDueToday(this)
+        ) {
+            UpdateChecker.markBannerSeen(this)
+            candidatesRow.visibility = View.GONE
+            trainingPanel.visibility = View.VISIBLE
+            trainingLabel.text =
+                "↑ Nueva versión ${UpdateChecker.latestTag(this)} disponible — abre predice_ para actualizar"
+            trainingProgress.text = ""
+            handler.postDelayed({ updateCandidates() }, 6000)
+        }
     }
 
     override fun onFinishInput() {
