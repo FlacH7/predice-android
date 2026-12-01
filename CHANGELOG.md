@@ -9,6 +9,35 @@ new version cycle gets its own entry here. CI stamps every build with the
 run number: tag `v<N>`, version name `<base>.<N>` (the base version lives in
 `app/build.gradle`), so Android updates always move forward.
 
+## [1.2.0] — Unreleased
+
+Files, Greek shift and a predictable keyboard cycle. Completes three
+backlog items; «unlearning on edit» stays in `TODO.md`.
+
+### Added
+
+- **Model export/import as a real file**: «Exportar modelo a Descargas»
+  opens the system save dialog right in the Downloads folder with a
+  dated name (`predice-modelo-20261201.json`) — no more sharing a wall
+  of text to another app. «Importar modelo desde un fichero» offers the
+  system file picker (seeded at Downloads, `.json` filter) or pasting
+  the JSON text as before. No storage permissions; the model stays a
+  plain file the user can see, copy and back up.
+- **Greek shift key**: the Greek page (4/4) has its own ⇧ toggling the
+  full lowercase and uppercase alphabets — all 24 capitals are now one
+  shift away, and lowercase gains the final sigma `ς`. The shift resets
+  to lowercase when you leave the page.
+- **The keyboard always reopens on the letters page**: focusing a text
+  field (new app, new field, new session) never lands on a symbols page
+  anymore. The selected language (ES / EN / 中文) is still remembered.
+
+### Changed
+
+- **First AndroidX artifact**: `androidx.activity:activity` brings the
+  activity-result APIs (system save dialog / file picker) used by the
+  model export/import. Still no appcompat, no material, no network
+  libraries — the app's only internet use remains the update checker.
+
 ## [1.1.3] — Unreleased
 
 Dictionary hygiene cycle.
