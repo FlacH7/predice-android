@@ -48,6 +48,19 @@ from serving a stale cached APK. The in-app updater (`UpdateChecker`)
 matches the release asset by its `.apk` extension, never by a fixed
 name, so assets may be renamed freely without touching the app.
 
+## Docs-only changes (TODO.md, README, CHANGELOG dating…)
+
+The build workflow ignores pushes where **every** changed file matches
+`paths-ignore: '**.md'`, so a docs-only merge produces no release and
+no version bump. If a push mixes docs and code, it builds normally —
+which is exactly what we want.
+
+Belt and braces: docs-only squash merges also carry `[skip ci]` in the
+merge title. It is the deliberate, visible "no release" signal, and it
+protects the day someone edits the workflow and forgets the path
+filter. **Never** put `[skip ci]` on a PR that touches code — that push
+would land on `main` with no build at all.
+
 ## Verifying an installed build
 
 ```sh

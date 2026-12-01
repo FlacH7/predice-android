@@ -42,7 +42,7 @@ class DictionaryActivity : Activity() {
 
     private lateinit var resultsBox: LinearLayout
     private lateinit var typoBox: LinearLayout
-    private lateinit var searchInput: EditText
+    private lateinit var searchInput: TextView // EditText underneath; mono() widens the type
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
