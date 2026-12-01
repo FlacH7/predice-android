@@ -44,6 +44,11 @@ class PredictorEngine(private val context: Context) {
     var totalSentences = 0
     var savedKeystrokes = 0
 
+    // ---- vocabulary hygiene (dictionary editor) ----
+    val blacklist = HashSet<String>()           // deleted words: never learned again
+    val corrections = HashMap<String, String>() // typo -> correct form (trained instead)
+    val dismissedTypos = HashSet<String>()      // "not a typo": hidden from the typo list
+
     @Volatile private var dirty = false
     private var vocabCache: List<Pair<String, Int>>? = null
 
@@ -88,13 +93,24 @@ class PredictorEngine(private val context: Context) {
 
     fun train(tokens: List<StreamToken>) {
         if (tokens.isEmpty()) return
+        // vocabulary hygiene: blacklisted words are never learned (they also
+        // break the n-gram context); corrected words train in their corrected
+        // form. The text on screen is never touched — only the learning.
+        val cleaned = ArrayList<StreamToken>(tokens.size)
+        var broke = true
+        for (t in tokens) {
+            if (t.word in blacklist) { broke = true; continue }
+            cleaned.add(StreamToken(corrections[t.word] ?: t.word, t.isSentenceStart || broke))
+            broke = false
+        }
+        if (cleaned.isEmpty()) return
         val now = isoNow()
         if (firstUsed == null) firstUsed = now
         lastTrainedAt = now
 
         var prev1 = START
         var prev2 = START
-        for (t in tokens) {
+        for (t in cleaned) {
             val w = t.word
             val ctx1 = if (t.isSentenceStart) START else prev1
             val ctx2 = if (t.isSentenceStart) START else prev2
@@ -112,10 +128,10 @@ class PredictorEngine(private val context: Context) {
             prev1 = w
         }
         val today = todayKey()
-        daily[today] = (daily[today] ?: 0) + tokens.size
+        daily[today] = (daily[today] ?: 0) + cleaned.size
         if (!activeDays.contains(today)) activeDays.add(today)
         val hourKey = SimpleDateFormat("H", Locale.US).format(Date())
-        hourly[hourKey] = (hourly[hourKey] ?: 0) + tokens.size
+        hourly[hourKey] = (hourly[hourKey] ?: 0) + cleaned.size
         vocabCache = null
         dirty = true
     }
@@ -205,6 +221,7 @@ class PredictorEngine(private val context: Context) {
             unigram.clear(); bigram.clear(); trigram.clear()
             daily.clear(); activeDays.clear()
             hourly.clear(); punct.clear()
+            blacklist.clear(); corrections.clear(); dismissedTypos.clear()
             loadMap(o.getJSONObject("unigram"), unigram)
             loadMap(o.getJSONObject("bigram"), bigram)
             loadMap(o.getJSONObject("trigram"), trigram)
@@ -222,6 +239,23 @@ class PredictorEngine(private val context: Context) {
             if (o.has("punct")) loadMap(o.getJSONObject("punct"), punct)
             totalSentences = o.optInt("totalSentences")
             savedKeystrokes = o.optInt("savedKeystrokes")
+            // hygiene lists: absent in models saved before the dictionary editor
+            if (o.has("blacklist")) {
+                val bl = o.getJSONArray("blacklist")
+                for (i in 0 until bl.length()) blacklist.add(bl.getString(i))
+            }
+            if (o.has("corrections")) {
+                val co = o.getJSONObject("corrections")
+                val ks = co.keys()
+                while (ks.hasNext()) {
+                    val k = ks.next()
+                    corrections[k] = co.getString(k)
+                }
+            }
+            if (o.has("dismissedTypos")) {
+                val dt = o.getJSONArray("dismissedTypos")
+                for (i in 0 until dt.length()) dismissedTypos.add(dt.getString(i))
+            }
             vocabCache = null
             dirty = false
         } catch (_: Exception) { /* corrupt model -> start from scratch */ }
@@ -255,6 +289,15 @@ class PredictorEngine(private val context: Context) {
             o.put("punct", dumpMap(punct))
             o.put("totalSentences", totalSentences)
             o.put("savedKeystrokes", savedKeystrokes)
+            val bl = org.json.JSONArray()
+            blacklist.forEach { bl.put(it) }
+            o.put("blacklist", bl)
+            val co = JSONObject()
+            for ((k, v) in corrections) co.put(k, v)
+            o.put("corrections", co)
+            val dt = org.json.JSONArray()
+            dismissedTypos.forEach { dt.put(it) }
+            o.put("dismissedTypos", dt)
             prefs().edit().putString(KEY_MODEL, o.toString()).apply()
             dirty = false
         } catch (_: Exception) { /* out of space -> the save is lost, not the session */ }
@@ -269,6 +312,7 @@ class PredictorEngine(private val context: Context) {
         acceptedSuggestions = 0; shownSuggestions = 0
         daily.clear(); activeDays.clear()
         hourly.clear(); punct.clear()
+        blacklist.clear(); corrections.clear(); dismissedTypos.clear()
         totalSentences = 0; savedKeystrokes = 0
         firstUsed = null; lastTrainedAt = null
         vocabCache = null
@@ -435,4 +479,183 @@ class PredictorEngine(private val context: Context) {
             .sortedByDescending { it.value }
             .take(n)
             .map { it.key to it.value }
+
+    // ---- vocabulary hygiene (dictionary editor) ----
+
+    /** Words containing [query], most frequent first (for the dictionary editor). */
+    fun searchWords(query: String, limit: Int = 30): List<Pair<String, Int>> {
+        val q = query.lowercase().trim()
+        if (q.isEmpty()) return emptyList()
+        return unigram.entries
+            .filter { q in it.key }
+            .sortedByDescending { it.value }
+            .take(limit)
+            .map { it.key to it.value }
+    }
+
+    /**
+     * Deletes a word from the model (unigram + every n-gram containing it)
+     * and blacklists it, so the keyboard never learns or predicts it again.
+     * Auto-corrections targeting it are dropped too, or they would resurrect it.
+     */
+    fun deleteWord(word: String): Boolean {
+        val w = word.lowercase().trim()
+        if (w.isEmpty() || !unigram.containsKey(w)) return false
+        removeWordEverywhere(w)
+        blacklist.add(w)
+        corrections.remove(w)
+        corrections.entries.removeAll { it.value == w }
+        vocabCache = null
+        dirty = true
+        return true
+    }
+
+    /**
+     * Merges [from] into [to]: its frequency and n-grams move to the correct
+     * form, and an auto-correction is recorded, so typing [from] from now on
+     * trains [to]. What appears on screen is never modified — only learning.
+     */
+    fun mergeWord(from: String, to: String): Boolean {
+        val a = from.lowercase().trim()
+        val b = to.lowercase().trim()
+        if (a.isEmpty() || b.isEmpty() || a == b) return false
+        if (!unigram.containsKey(a) &&
+            bigram.keys.none { it.startsWith("$a ") || it.endsWith(" $a") }
+        ) return false
+
+        val c = unigram.remove(a) ?: 0
+        unigram[b] = (unigram[b] ?: 0) + c
+        totalChars += c * (b.length - a.length) // same tokens, different form
+
+        val newBig = HashMap<String, Int>()
+        for ((k, v) in bigram) {
+            val nk = replaceWordInNgram(k, a, b)
+            newBig[nk] = (newBig[nk] ?: 0) + v
+        }
+        bigram.clear()
+        bigram.putAll(newBig)
+        val newTri = HashMap<String, Int>()
+        for ((k, v) in trigram) {
+            val nk = replaceWordInNgram(k, a, b)
+            newTri[nk] = (newTri[nk] ?: 0) + v
+        }
+        trigram.clear()
+        trigram.putAll(newTri)
+
+        // auto-correction; chains are flattened (x -> a becomes x -> b)
+        corrections[a] = b
+        for (e in corrections) if (e.key != a && e.value == a) e.setValue(b)
+        // merging means both forms are wanted: neither stays blacklisted
+        blacklist.remove(a)
+        blacklist.remove(b)
+        vocabCache = null
+        dirty = true
+        return true
+    }
+
+    /** Removes a word from the blacklist: it can be learned again (old counts are gone). */
+    fun unblacklist(word: String) {
+        if (blacklist.remove(word)) dirty = true
+    }
+
+    /** Removes an auto-correction: typing [from] trains [from] again. */
+    fun removeCorrection(from: String) {
+        if (corrections.remove(from) != null) dirty = true
+    }
+
+    /** "This one is fine": stop offering it as a possible typo. */
+    fun dismissTypo(word: String) {
+        dismissedTypos.add(word)
+        dirty = true
+    }
+
+    /**
+     * Possible typos: rare words (1-2 uses, 4+ letters) at edit distance 1 —
+     * or one adjacent-letter swap — from your frequent words (8+ uses).
+     * Returns (word, count, suggestion), best guesses first.
+     */
+    fun suspectedTypos(limit: Int = 12): List<Triple<String, Int, String>> {
+        val snapshot = HashMap(unigram) // copy: safe to call off the UI thread
+        val frequent = snapshot.entries
+            .filter { it.value >= 8 }
+            .sortedByDescending { it.value }
+            .map { it.key }
+        if (frequent.isEmpty()) return emptyList()
+        val byLen = HashMap<Int, MutableList<String>>()
+        for (f in frequent) byLen.getOrPut(f.length) { ArrayList() }.add(f)
+
+        val out = ArrayList<Triple<String, Int, String>>()
+        for ((w, c) in snapshot) {
+            if (c > 2 || w.length < 4) continue
+            if (w in dismissedTypos || w in blacklist || corrections.containsKey(w)) continue
+            var guess: String? = null
+            for (len in w.length - 1..w.length + 1) {
+                val bucket = byLen[len] ?: continue
+                for (f in bucket) {
+                    if (looksLikeTypo(w, f)) {
+                        guess = f
+                        break
+                    }
+                }
+                if (guess != null) break
+            }
+            if (guess != null) out.add(Triple(w, c, guess))
+        }
+        return out
+            .sortedByDescending { snapshot[it.third] ?: 0 }
+            .take(limit)
+    }
+
+    /** Edit distance 1 between [w] and [f], also counting one adjacent swap. */
+    private fun looksLikeTypo(w: String, f: String): Boolean {
+        if (w == f) return false
+        val lw = w.length
+        val lf = f.length
+        if (abs(lw - lf) > 1) return false
+        if (lw == lf) {
+            var firstDiff = -1
+            var diffs = 0
+            for (i in 0 until lw) {
+                if (w[i] != f[i]) {
+                    if (++diffs > 2) return false
+                    if (firstDiff < 0) firstDiff = i
+                }
+            }
+            if (diffs == 1) return true
+            // adjacent swap: "baiel" vs "baile"
+            return diffs == 2 && firstDiff + 1 < lw &&
+                w[firstDiff] == f[firstDiff + 1] && w[firstDiff + 1] == f[firstDiff]
+        }
+        // one inserted/deleted letter
+        val s = if (lw < lf) w else f
+        val l = if (lw < lf) f else w
+        var i = 0
+        var j = 0
+        var skipped = false
+        while (i < s.length && j < l.length) {
+            if (s[i] == l[j]) {
+                i++
+                j++
+            } else {
+                if (skipped) return false
+                skipped = true
+                j++
+            }
+        }
+        return true
+    }
+
+    private fun removeWordEverywhere(w: String) {
+        val c = unigram.remove(w)
+        if (c != null) {
+            totalTokens = (totalTokens - c).coerceAtLeast(0)
+            totalChars = (totalChars - c * w.length).coerceAtLeast(0)
+        }
+        bigram.keys.removeAll { it.startsWith("$w ") || it.endsWith(" $w") }
+        trigram.keys.removeAll { it.startsWith("$w ") || it.endsWith(" $w") || it.contains(" $w ") }
+    }
+
+    /** Whole-word replacement inside an n-gram key ("</s>" tokens included). */
+    private fun replaceWordInNgram(key: String, a: String, b: String): String =
+        key.split(" ").joinToString(" ") { if (it == a) b else it }
 }
