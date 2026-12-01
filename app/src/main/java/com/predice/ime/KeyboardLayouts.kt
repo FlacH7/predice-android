@@ -69,14 +69,24 @@ object KeyboardLayouts {
 
     /**
      * Greek & friends page 4. The only page WITHOUT the digits row: the
-     * 24-letter Greek alphabet needs the space — full lowercase, the
-     * math-flavoured capitals (Δ Σ Ω Θ) and Hebrew aleph (ℵ). Digits stay
-     * one page away on pages 1-3.
+     * 24-letter Greek alphabet needs the space. The IME adds a ⇧ key at
+     * the start of row 3 that toggles between the full lowercase and the
+     * full uppercase alphabet (plus Hebrew aleph ℵ, which has no case);
+     * the few capitals that used to live here permanently are gone —
+     * they are now one shift away like every other Greek capital.
+     * Digits stay one page away on pages 1-3.
      */
-    val SYMBOL_ROWS_4: List<List<String>> = listOf(
+    val GREEK_ROWS_LOWER: List<List<String>> = listOf(
         listOf("α", "β", "γ", "δ", "ε", "ζ", "η", "θ", "ι", "κ"),
         listOf("λ", "μ", "ν", "ξ", "ο", "π", "ρ", "σ", "τ", "υ"),
-        listOf("φ", "χ", "ψ", "ω", "ℵ", "Δ", "Σ", "Ω", "Θ"),
+        listOf("φ", "χ", "ψ", "ω", "ς", "ℵ"),
+    )
+
+    /** Same page, shifted: the full uppercase Greek alphabet. */
+    val GREEK_ROWS_UPPER: List<List<String>> = listOf(
+        listOf("Α", "Β", "Γ", "Δ", "Ε", "Ζ", "Η", "Θ", "Ι", "Κ"),
+        listOf("Λ", "Μ", "Ν", "Ξ", "Ο", "Π", "Ρ", "Σ", "Τ", "Υ"),
+        listOf("Φ", "Χ", "Ψ", "Ω", "ς", "ℵ"),
     )
 
     // long-press variants for letter keys; the pinyin layout has none

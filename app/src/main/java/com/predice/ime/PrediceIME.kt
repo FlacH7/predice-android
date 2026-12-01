@@ -26,7 +26,8 @@ import android.widget.TextView
  * Configurable layouts (ES / EN / 中文 pinyin) via the 🌐 key, long-press
  * accent variants (á é í ó ú ü — plus ñ on the EN layout), four numbers
  * & symbols pages (?123 ↔ ABC, «n/4» cycles 1 → 2 → 3 → 4 → 1: page 3 is
- * math, page 4 Greek & friends) and a real pinyin mode:
+ * math, page 4 Greek & friends with its own ⇧ for lowercase/uppercase)
+ * and a real pinyin mode:
  * type "ni", the bar shows 你 as a candidate, and the model learns
  * your Chinese characters too.
  */
@@ -62,7 +63,7 @@ class PrediceIME : InputMethodService() {
     private var page = Page.LETTERS
 
     private val currentLayout: KbLayout
-        get() = layouts[layoutIndex.coerceIn(0, layouts.size - 1)]
+        get() = layouts[layoutIndex.coerceIn(0, layouts.size - 1])
     private val pinyinMode: Boolean
         get() = page == Page.LETTERS && currentLayout.pinyin
 
@@ -70,6 +71,7 @@ class PrediceIME : InputMethodService() {
     private var currentPartial = StringBuilder()
     private var pinyinBuf = StringBuilder()
     private var caps = false
+    private var greekCaps = false // ⇧ on the Greek page: lowercase ↔ uppercase
     private var passwordField = false
     private var noSuggestField = false
     private var readyAnnounced = false
@@ -150,10 +152,14 @@ class PrediceIME : InputMethodService() {
                 Page.SYMBOLS -> KeyboardLayouts.SYMBOL_ROWS
                 Page.SYMBOLS2 -> KeyboardLayouts.SYMBOL_ROWS_2
                 Page.SYMBOLS3 -> KeyboardLayouts.SYMBOL_ROWS_3
-                else -> KeyboardLayouts.SYMBOL_ROWS_4
+                else -> if (greekCaps) KeyboardLayouts.GREEK_ROWS_UPPER
+                else KeyboardLayouts.GREEK_ROWS_LOWER
             }
             sym[0].forEach { rows[0].addView(key(it, KeyKind.SYMBOL)) }
             sym[1].forEach { rows[1].addView(key(it, KeyKind.SYMBOL)) }
+            // the Greek page gets its own ⇧ (full uppercase alphabet);
+            // the other pages pack their third row up to the ⌫
+            if (page == Page.SYMBOLS4) rows[2].addView(key("⇧", KeyKind.SHIFT, wide = true))
             sym[2].forEach { rows[2].addView(key(it, KeyKind.SYMBOL)) }
             rows[2].addView(key("⌫", KeyKind.BACKSPACE, wide = true))
         }
@@ -333,6 +339,13 @@ class PrediceIME : InputMethodService() {
             (attribute.inputType and (InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or
                 InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS)) != 0
 
+        // every open starts on the letters page — never on whatever
+        // symbols page the keyboard was left on (the user's request).
+        // The selected language is NOT touched: it stays where the 🌐 key
+        // left it (loadLayouts() restores it from the saved index).
+        page = Page.LETTERS
+        greekCaps = false
+
         // the user may have changed languages in the panel: reload and rebuild.
         // Guarded because onStartInput can fire before onCreateInputView
         // (updateShiftVisual() no-ops on its own when rows are not ready)
@@ -429,6 +442,11 @@ class PrediceIME : InputMethodService() {
     }
 
     private fun onShift() {
+        if (page == Page.SYMBOLS4) {
+            greekCaps = !greekCaps
+            buildKeys()
+            return
+        }
         caps = !caps
         updateShiftVisual()
     }
@@ -446,6 +464,7 @@ class PrediceIME : InputMethodService() {
         variantPopup?.dismiss()
         dropPinyinBuf()
         page = p
+        greekCaps = false // ⇧ on the Greek page resets when you leave it
         buildKeys()
         updateCandidates()
     }
@@ -684,7 +703,8 @@ class PrediceIME : InputMethodService() {
 
     private fun updateShiftVisual() {
         if (!::rows.isInitialized) return
-        for (b in shiftKeys) b.isSelected = caps && !pinyinMode
+        for (b in shiftKeys)
+            b.isSelected = (caps && !pinyinMode) || (greekCaps && page == Page.SYMBOLS4)
         for (b in letterKeys) {
             val t = b.tag as? String ?: continue
             b.text = if (caps && !pinyinMode) t.uppercase() else t.lowercase()
