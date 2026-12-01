@@ -1,14 +1,13 @@
 package com.predice.ime
 
 import android.app.Activity
-import android.app.DownloadManager
-import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.content.IntentFilter
-import android.net.Uri
 import android.os.Build
+import androidx.core.content.FileProvider
 import org.json.JSONObject
+import java.io.File
+import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.text.SimpleDateFormat
@@ -22,16 +21,26 @@ import java.util.Locale
  * "latest release" endpoint and stores the newest version code + APK URL.
  * If that code is higher than the installed one, the panel shows a banner
  * and the keyboard bar mentions it once a day for a few seconds.
- * Tapping the banner downloads the APK with the system DownloadManager
- * and hands it to the Android installer, which asks for confirmation.
- * No notifications, no background data: nothing you type ever leaves
- * the phone.
+ * Tapping the banner downloads the APK — inside the app, into internal
+ * storage — and hands it to the Android installer through a FileProvider,
+ * which asks for confirmation. No notifications, no background data:
+ * nothing you type ever leaves the phone.
+ *
+ * Why not the system DownloadManager? Because that is exactly what broke
+ * updates on MIUI/HyperOS: the system's downloader forces a "wait for
+ * WiFi" dialog whenever a file exceeds the ROM's recommended mobile-data
+ * limit — a vendor setting that can sit far below our 1-2 MB APK — and,
+ * after the user approves mobile data anyway, silently stalls downloads
+ * requested with VISIBILITY_HIDDEN. Downloading the file ourselves keeps
+ * the whole flow inside the app: no system dialogs, no notifications and
+ * a progress bar fed by the real byte count.
  */
 object UpdateChecker {
 
     private const val PREFS = "predice_update"
     private const val API =
         "https://api.github.com/repos/FlacH7/predice-android/releases/latest"
+    private const val APK_FILE = "predice-update.apk"
 
     /** versionCode of the installed APK (CI releases use the run number). */
     @Suppress("DEPRECATION")
@@ -116,82 +125,99 @@ object UpdateChecker {
         }.start()
     }
 
-    /**
-     * Downloads the release APK and opens the system installer when done.
-     * Returns the completion receiver so the caller can unregister it.
-     *
-     * The APK is small (a few MB) and the user explicitly asked for it, so
-     * metered data (4G/5G) is allowed on purpose — the default "wait for
-     * WiFi" prompt made downloads stall on mobile data.
-     */
-    fun downloadAndInstall(activity: Activity): BroadcastReceiver? {
-        val url = prefs(activity).getString("apk_url", "") ?: ""
-        if (url.isEmpty()) return null
-        val dm = activity.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-        val req = DownloadManager.Request(Uri.parse(url))
-            .setTitle("predice_ ${latestVersion(activity)}")
-            .setMimeType("application/vnd.android.package-archive")
-            .setDestinationInExternalFilesDir(activity, null, "predice-update.apk")
-            .setAllowedOverMetered(true)
-            .setAllowedOverRoaming(true)
-            // hidden on purpose: the user asked for no notifications, ever
-            .setNotificationVisibility(DownloadManager.Request.VISIBILITY_HIDDEN)
-        val id = dm.enqueue(req)
-        prefs(activity).edit().putLong("download_id", id).apply()
-        val receiver = object : BroadcastReceiver() {
-            override fun onReceive(c: Context, i: Intent) {
-                if (i.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L) != id) return
-                try { activity.unregisterReceiver(this) } catch (_: Exception) {}
-                val uri = dm.getUriForDownloadedFile(id) ?: return
-                val install = Intent(Intent.ACTION_VIEW)
-                    .setDataAndType(uri, "application/vnd.android.package-archive")
-                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                activity.startActivity(install)
-            }
-        }
-        // NOT_EXPORTED still receives system broadcasts; the flags overload
-        // only exists on API 33+, so guard it for minSdk 24 devices
-        val filter = IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE)
-        if (Build.VERSION.SDK_INT >= 33)
-            activity.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
-        else
-            activity.registerReceiver(receiver, filter)
-        return receiver
-    }
+    // ---- in-app download + install ----
 
-    /** Id of the in-flight download, or -1 if none was started from the app. */
-    fun activeDownloadId(ctx: Context): Long = prefs(ctx).getLong("download_id", -1L)
+    /** Download statuses, polled by the panel's progress bar. */
+    const val STATUS_RUNNING = 1
+    const val STATUS_SUCCESSFUL = 2
+    const val STATUS_FAILED = 3
 
-    /**
-     * Snapshot of the in-flight download for the progress UI.
-     * [status] is a DownloadManager STATUS_* constant (0 if unknown).
-     */
+    /** Snapshot of the in-app download for the progress UI. */
     data class DownloadState(val status: Int, val soFar: Long, val total: Long)
 
+    // written by the worker thread, read by the UI poller
+    @Volatile private var state: DownloadState? = null
+
+    /** State of the in-app download, or null if none was started. */
+    fun downloadState(): DownloadState? = state
+
     /**
-     * State of the in-flight download, polled from the DownloadManager
-     * (a local query — it never touches the network). Returns null when
-     * there is no download to report on. Paused and pending downloads are
-     * reported too: the UI stays up while the system waits (e.g. for the
-     * metered-data approval) instead of silently reverting to the banner.
+     * Downloads the release APK into internal storage and, when done,
+     * opens the system installer with it. Returns false only when there
+     * is no URL to download (no successful update check yet); a download
+     * already running is left alone and true is returned.
+     *
+     * Plain HttpURLConnection — the same library-free style as the update
+     * check itself — following redirects, because GitHub serves release
+     * assets from a CDN behind a 302. The installer receives the file
+     * through a FileProvider (androidx.core, already on the classpath
+     * via androidx.activity — no new dependency): internal storage stays
+     * private and the installer gets a temporary read grant.
      */
-    fun downloadState(ctx: Context): DownloadState? {
-        val id = prefs(ctx).getLong("download_id", -1L)
-        if (id < 0) return null
-        val dm = ctx.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-        return try {
-            val c = dm.query(DownloadManager.Query().setFilterById(id))
-            c.use {
-                if (!it.moveToFirst()) return null
-                DownloadState(
-                    it.getInt(it.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS)),
-                    it.getLong(it.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR)),
-                    it.getLong(it.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES))
-                )
+    fun downloadAndInstall(activity: Activity): Boolean {
+        val url = prefs(activity).getString("apk_url", "") ?: ""
+        if (url.isEmpty()) return false
+        if (state?.status == STATUS_RUNNING) return true
+        val out = File(activity.filesDir, APK_FILE)
+        state = DownloadState(STATUS_RUNNING, 0, -1)
+        Thread {
+            var conn: HttpURLConnection? = null
+            try {
+                conn = (URL(url).openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 15000
+                    readTimeout = 15000
+                    // github.com/.../releases/download answers a 302 to the
+                    // CDN (objects.githubusercontent.com); same protocol, so
+                    // HttpURLConnection follows it by itself
+                    instanceFollowRedirects = true
+                    setRequestProperty("User-Agent", "predice-updater")
+                }
+                val total = conn.contentLength.toLong()
+                conn.inputStream.use { input ->
+                    out.outputStream().use { fileOut ->
+                        val buf = ByteArray(32 * 1024)
+                        var soFar = 0L
+                        while (true) {
+                            val n = input.read(buf)
+                            if (n < 0) break
+                            fileOut.write(buf, 0, n)
+                            soFar += n
+                            state = DownloadState(STATUS_RUNNING, soFar, total)
+                        }
+                    }
+                }
+                // never hand a truncated file to the installer
+                if (total > 0 && out.length() != total) throw IOException("short download")
+                state = DownloadState(STATUS_SUCCESSFUL, out.length(), out.length())
+                activity.runOnUiThread { openInstaller(activity, out) }
+            } catch (_: Exception) {
+                out.delete()
+                state = DownloadState(STATUS_FAILED, 0, -1)
+            } finally {
+                conn?.disconnect()
             }
+        }.start()
+        return true
+    }
+
+    /**
+     * Hands the downloaded APK to the Android package installer, which
+     * shows the usual confirmation screen. If the install cannot be
+     * launched, the download is reported as failed so the panel shows
+     * its error toast instead of a silent dead end.
+     */
+    private fun openInstaller(activity: Activity, file: File) {
+        try {
+            val uri = FileProvider.getUriForFile(
+                activity, "${activity.packageName}.fileprovider", file
+            )
+            val install = Intent(Intent.ACTION_VIEW)
+                .setDataAndType(uri, "application/vnd.android.package-archive")
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            activity.startActivity(install)
         } catch (_: Exception) {
-            null
+            state = DownloadState(STATUS_FAILED, 0, -1)
         }
     }
 

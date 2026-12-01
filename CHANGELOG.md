@@ -9,7 +9,28 @@ new version cycle gets its own entry here. CI stamps every build with the
 run number: tag `v<N>`, version name `<base>.<N>` (the base version lives in
 `app/build.gradle`), so Android updates always move forward.
 
-## [1.2.0] — Unreleased
+## [1.2.1] — Unreleased
+
+In-app update downloads, fixed at the root.
+
+### Fixed
+
+- **The update download never started on MIUI/HyperOS (and can stall on
+  any ROM with a low mobile-data size limit)**: the APK was fetched by
+  the system DownloadManager, which forces a «wait for WiFi» dialog
+  whenever a file exceeds the ROM's *recommended* mobile-data limit — a
+  vendor setting that can sit far below our 1-2 MB APK — and then
+  silently stalled the (intentionally hidden) download even after the
+  user approved mobile data. The app now downloads the APK itself (plain
+  HTTP into internal storage, following the GitHub CDN redirect), the
+  banner's progress bar shows real bytes, and the finished file goes to
+  the Android installer through a FileProvider — no system download UI,
+  no notifications, no DownloadManager at all.
+- **One less permission**: `DOWNLOAD_WITHOUT_NOTIFICATION` is gone —
+  there is nothing to hide when nothing goes through the system
+  downloader.
+
+## [1.2.0] — 2026-12-01
 
 Files, Greek shift and a predictable keyboard cycle. Completes three
 backlog items; «unlearning on edit» stays in `TODO.md`.
@@ -38,7 +59,7 @@ backlog items; «unlearning on edit» stays in `TODO.md`.
   model export/import. Still no appcompat, no material, no network
   libraries — the app's only internet use remains the update checker.
 
-## [1.1.3] — Unreleased
+## [1.1.3] — 2026-12-01
 
 Dictionary hygiene cycle.
 
