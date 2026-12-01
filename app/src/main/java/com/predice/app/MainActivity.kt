@@ -482,7 +482,7 @@ class MainActivity : ComponentActivity() {
         sec.addView(panel().apply {
             val top = engine.topWords(10)
             if (top.isEmpty()) {
-                addView(emptyNote("Todavía no hay datos. Activa el teclado y escribe con normalidad."))
+                addView(emptyNote("Aún no hay palabras de 4 o más letras (las funcionales — de, la, que… — no entran en esta lista). Sigue escribiendo con el teclado."))
             } else {
                 val max = top.first().second
                 for ((i, pair) in top.withIndex()) {
@@ -910,7 +910,9 @@ class MainActivity : ComponentActivity() {
         var row: LinearLayout? = null
         for ((i, pair) in items.withIndex()) {
             if (i % 2 == 0) {
-                row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                row = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                }
                 container.addView(row)
             }
             row!!.addView(mono(TextView(this).apply {

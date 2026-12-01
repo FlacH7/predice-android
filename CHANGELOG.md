@@ -9,7 +9,18 @@ new version cycle gets its own entry here. CI stamps every build with the
 run number: tag `v<N>`, version name `<base>.<N>` (the base version lives in
 `app/build.gradle`), so Android updates always move forward.
 
-## [1.2.1] — Unreleased
+## [1.2.2] — Unreleased
+
+A more honest top-words list.
+
+### Changed
+
+- **«Tus palabras más usadas» muestra vocabulario de verdad**: la lista
+  deja fuera las palabras de menos de 4 letras — preposiciones,
+  conjunciones y pronombres (de, la, que, no, me…) que no dicen nada de
+  ti — para que el top 10 enseñe tu vocabulario real.
+
+## [1.2.1] — 2026-12-02
 
 In-app update downloads, fixed at the root.
 
