@@ -200,8 +200,14 @@ class PredictorEngine(private val context: Context) {
         dirty = true
     }
 
+    /**
+     * Most used words with 4+ letters. Shorter ones are mostly function
+     * words (de, la, que, no, me…), which say nothing about how you write —
+     * the panel shows your real vocabulary instead.
+     */
     fun topWords(n: Int): List<Pair<String, Int>> =
-        unigram.entries.sortedByDescending { it.value }.take(n).map { it.key to it.value }
+        unigram.entries.filter { it.key.length >= 4 }
+            .sortedByDescending { it.value }.take(n).map { it.key to it.value }
 
     fun topBigrams(n: Int): List<Pair<String, Int>> =
         bigram.entries.filter { !it.key.startsWith("$START ") }
