@@ -2,7 +2,6 @@ package com.predice.app
 
 import android.app.Activity
 import android.app.AlertDialog
-import android.content.BroadcastReceiver
 import android.content.Intent
 import android.graphics.Typeface
 import android.net.Uri
@@ -146,12 +145,6 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    override fun onDestroy() {
-        updateReceiver?.let { try { unregisterReceiver(it) } catch (_: Exception) {} }
-        updateReceiver = null
-        super.onDestroy()
-    }
-
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
 
     private fun mono(tv: TextView): TextView {
@@ -207,7 +200,6 @@ class MainActivity : ComponentActivity() {
     // ---- dynamic UI ----
 
     private var dynamicSection: LinearLayout? = null
-    private var updateReceiver: BroadcastReceiver? = null
 
     // download progress polling (see the update banner)
     private val uiHandler = Handler(Looper.getMainLooper())
@@ -217,14 +209,14 @@ class MainActivity : ComponentActivity() {
     private var pollStarted = false
     private val pollTick = object : Runnable {
         override fun run() {
-            val s = UpdateChecker.downloadState(this@MainActivity)
-            // only success/failure ends the flow (success opens the system
-            // installer via UpdateChecker's receiver); paused/pending keep
-            // the bar alive — the system may be waiting for a network
-            if (s == null || s.status == android.app.DownloadManager.STATUS_SUCCESSFUL ||
-                s.status == android.app.DownloadManager.STATUS_FAILED
+            val s = UpdateChecker.downloadState()
+            // only success/failure ends the flow (success opens the
+            // system installer from UpdateChecker's worker thread); a
+            // running download keeps the bar alive
+            if (s == null || s.status == UpdateChecker.STATUS_SUCCESSFUL ||
+                s.status == UpdateChecker.STATUS_FAILED
             ) {
-                if (s?.status == android.app.DownloadManager.STATUS_FAILED) {
+                if (s?.status == UpdateChecker.STATUS_FAILED) {
                     Toast.makeText(this@MainActivity,
                         "La descarga falló. Inténtalo de nuevo.", Toast.LENGTH_LONG).show()
                 }
@@ -652,7 +644,7 @@ class MainActivity : ComponentActivity() {
         val parts = engine.dayParts()
         val totalH = parts.sumOf { it.second }
         if (totalH >= 60) {
-            val top = parts.maxByOrNull { it.second }!!
+            val top = parts.maxByOrNull { it.first }!!
             lines.add("Escribes sobre todo por la ${top.first} (${top.second * 100 / totalH}% de tus palabras).")
         }
 
@@ -993,7 +985,9 @@ class MainActivity : ComponentActivity() {
         var row: LinearLayout? = null
         for ((i, item) in items.withIndex()) {
             if (i % 2 == 0) {
-                row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                row = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                }
                 container.addView(row)
             }
             row!!.addView(LinearLayout(this).apply {
@@ -1079,12 +1073,14 @@ class MainActivity : ComponentActivity() {
 
     /**
      * Starts the APK download and shows a live progress bar under the
-     * button, polled from the system DownloadManager (a local query —
-     * no extra network use, no notifications). When the download ends,
-     * the system installer opens by itself (UpdateChecker's receiver).
+     * button. The app downloads the file itself (UpdateChecker, plain
+     * HTTP into internal storage) — the system DownloadManager is gone:
+     * its "wait for WiFi" dialog and stalled hidden downloads broke
+     * updates on MIUI/HyperOS. When the download ends, the system
+     * installer opens by itself (UpdateChecker's FileProvider hand-off).
      */
     private fun startDownload(btn: TextView, barRow: View, bar: ProgressBar, pct: TextView) {
-        updateReceiver = UpdateChecker.downloadAndInstall(this) ?: run {
+        if (!UpdateChecker.downloadAndInstall(this)) {
             Toast.makeText(this, "No se pudo iniciar la descarga.", Toast.LENGTH_SHORT).show()
             return
         }
