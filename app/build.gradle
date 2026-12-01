@@ -34,8 +34,10 @@ android {
 
 dependencies {
     implementation 'org.jetbrains.kotlin:kotlin-stdlib:2.0.21'
-    // activity result APIs (CreateDocument / OpenDocument / the options
-    // for seeding the system file picker at Downloads) — the only
-    // AndroidX artifact in the project
+    // androidx.activity: provides ComponentActivity, the base class of
+    // MainActivity since 1.2.0 (registerForActivityResult lives there —
+    // plain android.app.Activity does not have it), plus the
+    // CreateDocument / OpenDocument contracts used to export/import the
+    // model as real files in Downloads. Still no appcompat, no material.
     implementation 'androidx.activity:activity:1.9.3'
 }
