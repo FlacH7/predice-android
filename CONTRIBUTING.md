@@ -5,9 +5,22 @@ This file fixes the process both sides follow so that **one change cycle
 produces exactly one release**. The step-by-step runbook lives in
 `RELEASING.md`.
 
+## The golden rule
+
+**NEVER commit or push directly to `main`. No exceptions. Not for a
+one-line fix, not for a typo, not "just this once".** Every single
+change — code, docs, config, deletions — follows the same path:
+
+**create a branch → open a pull request → squash-merge it.**
+
+`main` is protected by this policy, not by GitHub settings: the only
+thing standing between `main` and a broken release is our discipline.
+The AI assistant must follow this rule too, exactly like a human
+contributor, and must refuse or undo any accidental direct commit by
+cleaning it up through a branch + PR.
+
 ## Branching
 
-- Nothing is pushed directly to `main`.
 - Every change — feature, fix, docs — lives on a short-lived branch cut
   from `main`:
   - `feature/<name>` for user-facing features
@@ -31,6 +44,8 @@ produces exactly one release**. The step-by-step runbook lives in
   release on **every push to `main`**. Branch pushes build nothing.
 - Merging a PR is a single push to `main`, so each merged PR produces
   **exactly one release** — no matter how many commits the branch had.
+  (This is also why direct commits to `main` are forbidden: each one
+  fires a full release build.)
 - Release naming:
   - tag: `v<ci-run-number>` (e.g. `v19`)
   - title: `predice_ <version>`
