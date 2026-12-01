@@ -20,3 +20,15 @@ my mind to canté» is context preference.
 Add a ⇧ key to the Greek symbols page (page 4) to toggle between lowercase
 and uppercase Greek letters (α ↔ Α …), which frees slots to fit more
 characters in that layout.
+
+## Keyboard always reopens on the letters page
+
+Whenever the keyboard is opened (new field, new app, new session) it must
+start on the main letters layout — today it can reopen on whatever symbols
+page it was left on (e.g. switch to the math page, leave the app, tap a
+text field somewhere else and the keyboard comes back on the math page).
+The page state (letters / symbols 1-4) resets to letters on every open.
+
+The selected **language**, however, must be remembered: if the keyboard is
+set to EN or 中文, reopening keeps that language. Only the layout page
+resets; the language stays where the user left it.
