@@ -972,7 +972,7 @@ class MainActivity : Activity() {
      * no extra network use, no notifications). When the download ends,
      * the system installer opens by itself (UpdateChecker's receiver).
      */
-    private fun startDownload(btn: Button, barRow: View, bar: ProgressBar, pct: TextView) {
+    private fun startDownload(btn: TextView, barRow: View, bar: ProgressBar, pct: TextView) {
         updateReceiver = UpdateChecker.downloadAndInstall(this) ?: run {
             Toast.makeText(this, "No se pudo iniciar la descarga.", Toast.LENGTH_SHORT).show()
             return
