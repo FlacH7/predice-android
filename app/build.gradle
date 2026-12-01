@@ -14,12 +14,12 @@ android {
         // Base version. Until the first signed release is installed,
         // every change accumulates in 1.0; afterwards each version cycle
         // bumps this base and gets its own CHANGELOG.md entry.
-        // Current cycle: 1.2.0. CI overwrites the two values below on
+        // Current cycle: 1.2.1. CI overwrites the two values below on
         // every build: the run number becomes the version code and is
         // appended to the base version name (see
         // .github/workflows/build-apk.yml).
         versionCode 1
-        versionName '1.2.0'
+        versionName '1.2.1'
     }
 
     compileOptions {
@@ -38,6 +38,9 @@ dependencies {
     // MainActivity since 1.2.0 (registerForActivityResult lives there —
     // plain android.app.Activity does not have it), plus the
     // CreateDocument / OpenDocument contracts used to export/import the
-    // model as real files in Downloads. Still no appcompat, no material.
+    // model as real files in Downloads. Its transitive androidx.core
+    // provides the FileProvider that hands the self-downloaded update
+    // APK to the system installer (1.2.1). Still no appcompat, no
+    // material.
     implementation 'androidx.activity:activity:1.9.3'
 }
