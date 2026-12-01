@@ -45,6 +45,7 @@ class MainActivity : Activity() {
     private val blue = 0xFF7A93FF.toInt()
 
     private lateinit var root: LinearLayout
+    private lateinit var scrollView: ScrollView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -78,6 +79,7 @@ class MainActivity : Activity() {
 
     private fun buildUi() {
         val scroll = ScrollView(this).apply { setBackgroundColor(ink) }
+        scrollView = scroll
         root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(16), dp(20), dp(16), dp(32))
@@ -133,16 +135,29 @@ class MainActivity : Activity() {
     private var pollStarted = false
     private val pollTick = object : Runnable {
         override fun run() {
-            val p = UpdateChecker.downloadProgress(this@MainActivity)
-            if (p < 0) { // finished or failed: the installer takes over; restore the banner
+            val s = UpdateChecker.downloadState(this@MainActivity)
+            // only success/failure ends the flow (success opens the system
+            // installer via UpdateChecker's receiver); paused/pending keep
+            // the bar alive — the system may be waiting for a network
+            if (s == null || s.status == android.app.DownloadManager.STATUS_SUCCESSFUL ||
+                s.status == android.app.DownloadManager.STATUS_FAILED
+            ) {
+                if (s?.status == android.app.DownloadManager.STATUS_FAILED) {
+                    Toast.makeText(this@MainActivity,
+                        "La descarga falló. Inténtalo de nuevo.", Toast.LENGTH_LONG).show()
+                }
                 downloadBar = null
                 downloadPct = null
                 downloadButton = null
                 refresh()
                 return
             }
-            downloadBar?.progress = p
-            downloadPct?.text = "$p%"
+            val pct = if (s.total > 0) ((s.soFar * 100) / s.total).toInt() else 0
+            downloadBar?.progress = pct
+            downloadPct?.text = if (s.total > 0)
+                "$pct% · ${UpdateChecker.humanBytes(s.soFar)} / ${UpdateChecker.humanBytes(s.total)}"
+            else
+                UpdateChecker.humanBytes(s.soFar)
             uiHandler.postDelayed(this, 300)
         }
     }
@@ -502,7 +517,7 @@ class MainActivity : Activity() {
                         setPadding(0, dp(6), 0, dp(2))
                     })
                     addView(button("Actualizar ahora", true) {
-                        Toast.makeText(context, "Usa el banner melocotón de arriba para descargarla.", Toast.LENGTH_SHORT).show()
+                        scrollView.smoothScrollTo(0, 0)
                     })
                 }
                 !UpdateChecker.lastCheck(context).isEmpty() -> {
@@ -995,7 +1010,7 @@ class MainActivity : Activity() {
         btn.text = "Descargando…"
         barRow.visibility = View.VISIBLE
         bar.progress = 0
-        pct.text = "0%"
+        pct.text = "0 KB"
         downloadBar = bar
         downloadPct = pct
         if (!pollStarted) {
