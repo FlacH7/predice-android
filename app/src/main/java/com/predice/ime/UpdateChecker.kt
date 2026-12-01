@@ -119,6 +119,10 @@ object UpdateChecker {
     /**
      * Downloads the release APK and opens the system installer when done.
      * Returns the completion receiver so the caller can unregister it.
+     *
+     * The APK is small (a few MB) and the user explicitly asked for it, so
+     * metered data (4G/5G) is allowed on purpose — the default "wait for
+     * WiFi" prompt made downloads stall on mobile data.
      */
     fun downloadAndInstall(activity: Activity): BroadcastReceiver? {
         val url = prefs(activity).getString("apk_url", "") ?: ""
@@ -128,6 +132,8 @@ object UpdateChecker {
             .setTitle("predice_ ${latestVersion(activity)}")
             .setMimeType("application/vnd.android.package-archive")
             .setDestinationInExternalFilesDir(activity, null, "predice-update.apk")
+            .setAllowedOverMetered(true)
+            .setAllowedOverRoaming(true)
             // hidden on purpose: the user asked for no notifications, ever
             .setNotificationVisibility(DownloadManager.Request.VISIBILITY_HIDDEN)
         val id = dm.enqueue(req)
@@ -136,7 +142,6 @@ object UpdateChecker {
             override fun onReceive(c: Context, i: Intent) {
                 if (i.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L) != id) return
                 try { activity.unregisterReceiver(this) } catch (_: Exception) {}
-                prefs(c).edit().putInt("download_progress", -1).apply()
                 val uri = dm.getUriForDownloadedFile(id) ?: return
                 val install = Intent(Intent.ACTION_VIEW)
                     .setDataAndType(uri, "application/vnd.android.package-archive")
@@ -159,33 +164,42 @@ object UpdateChecker {
     fun activeDownloadId(ctx: Context): Long = prefs(ctx).getLong("download_id", -1L)
 
     /**
-     * Progress of the in-flight download: 0..100 while running, -1 once it
-     * finishes (the system installer takes over) or on failure. Polling the
-     * DownloadManager is local — it never touches the network.
+     * Snapshot of the in-flight download for the progress UI.
+     * [status] is a DownloadManager STATUS_* constant (0 if unknown).
      */
-    fun downloadProgress(ctx: Context): Int {
+    data class DownloadState(val status: Int, val soFar: Long, val total: Long)
+
+    /**
+     * State of the in-flight download, polled from the DownloadManager
+     * (a local query — it never touches the network). Returns null when
+     * there is no download to report on. Paused and pending downloads are
+     * reported too: the UI stays up while the system waits (e.g. for the
+     * metered-data approval) instead of silently reverting to the banner.
+     */
+    fun downloadState(ctx: Context): DownloadState? {
         val id = prefs(ctx).getLong("download_id", -1L)
-        if (id < 0) return -1
+        if (id < 0) return null
         val dm = ctx.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
         return try {
             val c = dm.query(DownloadManager.Query().setFilterById(id))
             c.use {
-                if (!it.moveToFirst()) return -1
-                when (it.getInt(it.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))) {
-                    DownloadManager.STATUS_RUNNING, DownloadManager.STATUS_PAUSED,
-                    DownloadManager.STATUS_PENDING -> {
-                        val soFar = it.getLong(
-                            it.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR))
-                        val total = it.getLong(
-                            it.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES))
-                        if (total > 0) ((soFar * 100) / total).toInt() else 0
-                    }
-                    else -> -1 // successful / failed: the installer or a retry takes over
-                }
+                if (!it.moveToFirst()) return null
+                DownloadState(
+                    it.getInt(it.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS)),
+                    it.getLong(it.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR)),
+                    it.getLong(it.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES))
+                )
             }
         } catch (_: Exception) {
-            -1
+            null
         }
+    }
+
+    /** Formats a byte count as KB / MB for the progress label. */
+    fun humanBytes(n: Long): String = when {
+        n < 0 -> "?"
+        n >= 1024 * 1024 -> String.format(Locale.US, "%.1f MB", n / (1024f * 1024f))
+        else -> "${n / 1024} KB"
     }
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
