@@ -3,6 +3,19 @@
 Ideas and planned features, in no particular order. Completed items move to
 CHANGELOG.md; this file is only for things not yet scheduled.
 
+## Export/import the model as a real file (Downloads folder)
+
+Today «Exportar modelo» shares the JSON as plain text (ACTION_SEND with
+EXTRA_TEXT), which lands in apps that handle text and is awkward: the user
+ends up pasting a wall of text somewhere. Export should instead write a
+real `predice-modelo.json` file into the user's Downloads folder
+(MediaStore.Downloads — no storage permission needed on API 29+, and the
+collection is directly visible in any file manager), and «Importar modelo»
+should open the system file picker (ACTION_OPEN_DOCUMENT) to read a JSON
+file back, keeping the current paste-text dialog as a fallback or as an
+extra option. The model stays 100% local: it is just a file the user can
+see, copy, or back up by hand.
+
 ## Unlearning on edit (context replacement)
 
 When the user deletes a word they just typed and writes a different one in
