@@ -10,6 +10,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.provider.DocumentsContract
 import android.provider.Settings
 import android.view.Gravity
 import android.view.View
@@ -35,6 +36,11 @@ import com.predice.ime.UpdateChecker
  * because registerForActivityResult — used by the model export/import
  * launchers below — is defined on ComponentActivity. Plain Activity
  * does not have it, and the build fails with "Unresolved reference".
+ *
+ * The import launchers override createIntent only to attach
+ * EXTRA_INITIAL_URI (the Downloads folder hint): androidx's OpenDocument
+ * and CreateDocument do not expose that extra, so without the override
+ * the pickers would always open in their last location.
  */
 class MainActivity : ComponentActivity() {
 
@@ -59,8 +65,29 @@ class MainActivity : ComponentActivity() {
     // system save dialog, import reads it back with the system picker.
     // No storage permissions, nothing leaves the phone.
 
+    // The system pickers are asked to open in Downloads via
+    // DocumentsContract.EXTRA_INITIAL_URI (a hint: devices may ignore it).
+    // androidx's OpenDocument/CreateDocument contracts do not expose that
+    // extra, so both contracts are subclassed just to attach it. The hint
+    // exists since API 26 (Build.VERSION_CODES.O); on API 24-25 the pickers
+    // simply open in their last location.
+    private val downloadsTreeUri: Uri =
+        Uri.parse("content://com.android.externalstorage.documents/tree/primary%3ADownload")
+
+    private fun withDownloadsHint(intent: Intent): Intent {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            intent.putExtra(DocumentsContract.EXTRA_INITIAL_URI, downloadsTreeUri)
+        }
+        return intent
+    }
+
     private val exportLauncher =
-        registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        registerForActivityResult(
+            object : ActivityResultContracts.CreateDocument("application/json") {
+                override fun createIntent(context: android.content.Context, input: String): Intent =
+                    withDownloadsHint(super.createIntent(context, input))
+            }
+        ) { uri ->
             if (uri == null) {
                 toast("Exportación cancelada.")
                 return@registerForActivityResult
@@ -76,7 +103,12 @@ class MainActivity : ComponentActivity() {
         }
 
     private val importLauncher =
-        registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        registerForActivityResult(
+            object : ActivityResultContracts.OpenDocument() {
+                override fun createIntent(context: android.content.Context, input: Array<String>): Intent =
+                    withDownloadsHint(super.createIntent(context, input))
+            }
+        ) { uri ->
             if (uri == null) {
                 toast("Importación cancelada.")
                 return@registerForActivityResult
@@ -1136,24 +1168,11 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
-     * System file picker. It is seeded with the Downloads folder
-     * (EXTRA_INITIAL_URI, API 26+); on API 24-25 the picker just opens
-     * in its last location. Only .json files are shown.
+     * System file picker, seeded with the Downloads folder by the
+     * launcher's createIntent override (EXTRA_INITIAL_URI, API 26+).
+     * Only .json files are shown.
      */
     private fun openModelFile() {
-        if (Build.VERSION.SDK_INT >= 26) {
-            // seed the picker with the Downloads folder (well-known tree id);
-            // if a device rejects the hint, the picker opens in its last location
-            val downloads = Uri.parse(
-                "content://com.android.externalstorage.documents/tree/primary%3ADownload")
-            try {
-                importLauncher.launch(
-                    arrayOf("application/json"),
-                    ActivityResultContracts.OpenDocument.ExtraInitialUri(downloads)
-                )
-                return
-            } catch (_: Exception) { /* fall through to the plain picker */ }
-        }
         importLauncher.launch(arrayOf("application/json"))
     }
 
