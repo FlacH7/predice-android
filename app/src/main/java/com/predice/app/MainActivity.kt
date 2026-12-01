@@ -21,6 +21,7 @@ import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import com.predice.ime.PredictorEngine
 import com.predice.ime.UpdateChecker
 
@@ -46,6 +47,49 @@ class MainActivity : Activity() {
 
     private lateinit var root: LinearLayout
     private lateinit var scrollView: ScrollView
+
+    // ---- model export/import as real files ----
+    // The model is a plain JSON in Downloads: export writes it with the
+    // system save dialog, import reads it back with the system picker.
+    // No storage permissions, nothing leaves the phone.
+
+    private val exportLauncher =
+        registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+            if (uri == null) {
+                toast("Exportación cancelada.")
+                return@registerForActivityResult
+            }
+            try {
+                contentResolver.openOutputStream(uri, "wt")!!.use {
+                    it.write(engine.exportJson().toByteArray(Charsets.UTF_8))
+                }
+                toast("Modelo guardado en Descargas.")
+            } catch (_: Exception) {
+                toast("No se pudo guardar el fichero.")
+            }
+        }
+
+    private val importLauncher =
+        registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri == null) {
+                toast("Importación cancelada.")
+                return@registerForActivityResult
+            }
+            val json = try {
+                contentResolver.openInputStream(uri)!!.use {
+                    String(it.readBytes(), Charsets.UTF_8)
+                }
+            } catch (_: Exception) {
+                null
+            }
+            val ok = json != null && engine.importJson(json)
+            toast(if (ok) "Modelo importado correctamente" else "No se pudo importar el fichero.")
+            if (ok) refresh()
+        }
+
+    private fun toast(msg: String) {
+        Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -553,8 +597,8 @@ class MainActivity : Activity() {
                 setTextColor(paperDim)
                 setPadding(0, 0, 0, dp(10))
             })
-            addView(button("Exportar modelo (JSON)", false) { exportModel() })
-            addView(button("Importar modelo", false) { importModel() })
+            addView(button("Exportar modelo a Descargas", false) { exportModel() })
+            addView(button("Importar modelo desde un fichero", false) { importModel() })
             addView(button("Borrar todo", danger = true) { confirmWipe() })
         })
 
@@ -1053,17 +1097,62 @@ class MainActivity : Activity() {
         }
     }
 
+    /**
+     * Exports the model as a real JSON file. The system save dialog
+     * opens in the Downloads folder with the suggested name; from there
+     * the file is a normal download the user can see, copy and back up.
+     * The date goes in the file name so backups do not overwrite each
+     * other: predice-modelo-20261201.json.
+     */
     private fun exportModel() {
-        val json = engine.exportJson()
-        val send = Intent(Intent.ACTION_SEND).apply {
-            type = "application/json"
-            putExtra(Intent.EXTRA_TEXT, json)
-            putExtra(Intent.EXTRA_SUBJECT, "predice-modelo.json")
-        }
-        startActivity(Intent.createChooser(send, "Exportar modelo"))
+        val name = "predice-modelo-" + java.text.SimpleDateFormat(
+            "yyyyMMdd", java.util.Locale.US
+        ).format(java.util.Date()) + ".json"
+        exportLauncher.launch(name)
     }
 
+    /**
+     * Imports a model: a small chooser offers the system file picker
+     * (any JSON on the device, Downloads included) or pasting the JSON
+     * text, for models shared as plain text.
+     */
     private fun importModel() {
+        AlertDialog.Builder(this)
+            .setTitle("Importar modelo")
+            .setItems(arrayOf("Elegir fichero…", "Pegar texto JSON")) { _, which ->
+                when (which) {
+                    0 -> openModelFile()
+                    1 -> importModelText()
+                }
+            }
+            .setNegativeButton("Cancelar", null)
+            .show()
+    }
+
+    /**
+     * System file picker. It is seeded with the Downloads folder
+     * (EXTRA_INITIAL_URI, API 26+); on API 24-25 the picker just opens
+     * in its last location. Only .json files are shown.
+     */
+    private fun openModelFile() {
+        if (Build.VERSION.SDK_INT >= 26) {
+            // seed the picker with the Downloads folder (well-known tree id);
+            // if a device rejects the hint, the picker opens in its last location
+            val downloads = Uri.parse(
+                "content://com.android.externalstorage.documents/tree/primary%3ADownload")
+            try {
+                importLauncher.launch(
+                    arrayOf("application/json"),
+                    ActivityResultContracts.OpenDocument.ExtraInitialUri(downloads)
+                )
+                return
+            } catch (_: Exception) { /* fall through to the plain picker */ }
+        }
+        importLauncher.launch(arrayOf("application/json"))
+    }
+
+    /** Paste-text fallback, for models received as plain text. */
+    private fun importModelText() {
         val input = EditText(this).apply {
             hint = "Pega aquí el JSON del modelo"
             setTextColor(paper)
