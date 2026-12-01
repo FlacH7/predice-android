@@ -21,6 +21,7 @@ import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import com.predice.ime.PredictorEngine
 import com.predice.ime.UpdateChecker
@@ -29,8 +30,13 @@ import com.predice.ime.UpdateChecker
  * predice_ panel — what your messages say about you.
  * Training happens in the keyboard (PrediceIME) while you write in any
  * app; this screen is only for looking at the metrics.
+ *
+ * Extends androidx ComponentActivity (not plain android.app.Activity)
+ * because registerForActivityResult — used by the model export/import
+ * launchers below — is defined on ComponentActivity. Plain Activity
+ * does not have it, and the build fails with "Unresolved reference".
  */
-class MainActivity : Activity() {
+class MainActivity : ComponentActivity() {
 
     private lateinit var engine: PredictorEngine
 
