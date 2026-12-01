@@ -644,7 +644,7 @@ class MainActivity : ComponentActivity() {
         val parts = engine.dayParts()
         val totalH = parts.sumOf { it.second }
         if (totalH >= 60) {
-            val top = parts.maxByOrNull { it.first }!!
+            val top = parts.maxByOrNull { it.second }!!
             lines.add("Escribes sobre todo por la ${top.first} (${top.second * 100 / totalH}% de tus palabras).")
         }
 
