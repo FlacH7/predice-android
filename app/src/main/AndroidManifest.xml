@@ -29,6 +29,12 @@
             </intent-filter>
         </activity>
 
+        <!-- Editor del diccionario -->
+        <activity
+            android:name="com.predice.app.DictionaryActivity"
+            android:label="Mi diccionario"
+            android:exported="false" />
+
         <!-- Teclado -->
         <service
             android:name="com.predice.ime.PrediceIME"

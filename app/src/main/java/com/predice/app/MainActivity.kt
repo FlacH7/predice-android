@@ -446,6 +446,20 @@ class MainActivity : Activity() {
             }
         })
 
+        // ---- dictionary hygiene ----
+        sec.addView(sectionTitle("Mi diccionario"))
+        sec.addView(panel().apply {
+            addView(TextView(context).apply {
+                text = "El modelo aprende todo lo que tecleas, erratas incluidas. En el diccionario puedes eliminar palabras (no vuelve a aprenderlas) o fusionarlas con la forma correcta (a partir de entonces entrena la forma correcta)."
+                textSize = 13f
+                setTextColor(paperDim)
+                setPadding(0, 0, 0, dp(10))
+            })
+            addView(button("Abrir mi diccionario", false) {
+                startActivity(Intent(context, DictionaryActivity::class.java))
+            })
+        })
+
         // ---- keyboard languages ----
         sec.addView(sectionTitle("Idiomas del teclado"))
         sec.addView(panel().apply {
