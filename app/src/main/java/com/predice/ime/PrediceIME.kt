@@ -63,7 +63,7 @@ class PrediceIME : InputMethodService() {
     private var page = Page.LETTERS
 
     private val currentLayout: KbLayout
-        get() = layouts[layoutIndex.coerceIn(0, layouts.size - 1])
+        get() = layouts[layoutIndex.coerceIn(0, layouts.size - 1)]
     private val pinyinMode: Boolean
         get() = page == Page.LETTERS && currentLayout.pinyin
 
