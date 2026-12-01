@@ -58,6 +58,13 @@ recorded.
   words). Plus: model status, **keyboard language** toggles (ES / EN / 中文),
   an **updates** section with manual check, **feedback** buttons, JSON
   export/import of the model and a full wipe.
+- **Dictionary editor (`DictionaryActivity`) — «Mi diccionario»**: search
+  every learned word, **delete** the ones you don't want (they go to a
+  blacklist and are never learned again), or **merge** typos into the
+  correct form as auto-corrections — type `bailw`, the model trains
+  `baile`; what appears on screen is never touched. An automatic
+  **possible typos** list spots rare words one edit away from your
+  frequent ones.
 
 ## Updates (self-updating)
 
@@ -157,6 +164,9 @@ app/src/main/java/com/predice/app/
     MainActivity.kt        → metrics panel + update banner with download
                              progress + manual check + feedback buttons +
                              model management
+    DictionaryActivity.kt  → «Mi diccionario»: search learned words, delete
+                             (blacklist) or merge (auto-corrections), and
+                             the automatic possible-typos list
 app/src/main/res/
     layout/keyboard_view.xml → empty rows (filled by the IME) +
                                candidate/training bar
@@ -172,8 +182,12 @@ published release; new cycles (1.1.0 and on) get their own entries.
 
 ## Honest notes & limits
 
-- The model does not "unlearn": deleting text does not subtract training (it
-  is incremental by design). To start over, use «Borrar todo».
+- The model does not "unlearn" while you type: deleting text does not
+  subtract training (it is incremental by design). What you can do is clean
+  it up afterwards in «Mi diccionario» — delete words (blacklisted forever)
+  or merge them into the correct form. To start over entirely, use «Borrar
+  todo». (Deleted/merged words disappear from predictions and future
+  training; the historical day/hour aggregates keep their raw counts.)
 - The update checker is the only internet user in the app; the model, the
   stats and everything you type stay on the device. The feedback buttons
   just open a URL in your browser — the app sends nothing itself.
