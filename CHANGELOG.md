@@ -9,7 +9,30 @@ new version cycle gets its own entry here. CI stamps every build with the
 run number: tag `v<N>`, version name `<base>.<N>` (the base version lives in
 `app/build.gradle`), so Android updates always move forward.
 
-## [1.1.2] — Unreleased
+## [1.1.3] — Unreleased
+
+Dictionary hygiene cycle.
+
+### Added
+
+- **Dictionary editor** (new «Mi diccionario» screen, reachable from the
+  stats panel): search every word the model has learned and clean it up.
+  - **Delete**: removes the word and every n-gram containing it, and adds
+    it to a **blacklist** so the keyboard never learns or predicts it
+    again.
+  - **Merge**: moves the word's frequency and n-grams to the correct form
+    and records an **auto-correction** — typing the wrong form from now on
+    trains the right one. What appears on screen is still exactly what
+    you typed; only the learning is redirected.
+  - **Possible typos**: an automatic list of rare words (1-2 uses) one
+    edit away from your frequent words — merge, delete or mark as
+    correct.
+  - **Lists management**: review the blacklist and the auto-corrections
+    and remove entries from either.
+- **Backlog**: new `TODO.md` collects planned features (unlearning on
+  edit as context replacement, Greek layout shift key).
+
+## [1.1.2] — 2026-12-01
 
 Update-panel polish cycle.
 
