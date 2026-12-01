@@ -8,6 +8,8 @@ import android.graphics.Typeface
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import android.view.Gravity
 import android.view.View
@@ -123,6 +125,28 @@ class MainActivity : Activity() {
     private var dynamicSection: LinearLayout? = null
     private var updateReceiver: BroadcastReceiver? = null
 
+    // download progress polling (see the update banner)
+    private val uiHandler = Handler(Looper.getMainLooper())
+    private var downloadBar: ProgressBar? = null
+    private var downloadPct: TextView? = null
+    private var downloadButton: Button? = null
+    private var pollStarted = false
+    private val pollTick = object : Runnable {
+        override fun run() {
+            val p = UpdateChecker.downloadProgress(this@MainActivity)
+            if (p < 0) { // finished or failed: the installer takes over; restore the banner
+                downloadBar = null
+                downloadPct = null
+                downloadButton = null
+                refresh()
+                return
+            }
+            downloadBar?.progress = p
+            downloadPct?.text = "$p%"
+            uiHandler.postDelayed(this, 300)
+        }
+    }
+
     private fun refresh() {
         dynamicSection?.let { root.removeView(it) }
         val sec = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -146,7 +170,7 @@ class MainActivity : Activity() {
                     letterSpacing = 0.15f
                 }))
                 addView(mono(TextView(context).apply {
-                    text = "predice_ ${UpdateChecker.latestTag(context)}"
+                    text = "predice_ ${UpdateChecker.latestVersion(context)}"
                     textSize = 28f
                     setTypeface(typeface, Typeface.BOLD)
                     setTextColor(peachInk)
@@ -158,7 +182,7 @@ class MainActivity : Activity() {
                     setTextColor(peachInk)
                     setPadding(0, 0, 0, dp(8))
                 })
-                addView(mono(Button(context).apply {
+                val btn = mono(Button(context).apply {
                     text = "Descargar e instalar"
                     isAllCaps = false
                     textSize = 13f
@@ -167,15 +191,31 @@ class MainActivity : Activity() {
                     layoutParams = LinearLayout.LayoutParams(
                         LinearLayout.LayoutParams.MATCH_PARENT, dp(48)
                     ).apply { setMargins(0, dp(4), 0, dp(4)) }
-                    setOnClickListener {
-                        updateReceiver = UpdateChecker.downloadAndInstall(this@MainActivity)
-                        Toast.makeText(
-                            context,
-                            "Descargando… el instalador se abrirá al terminar.",
-                            Toast.LENGTH_LONG
-                        ).show()
-                    }
-                }))
+                })
+                val barRow = LinearLayout(context).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    visibility = View.GONE
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+                    ).apply { setMargins(0, dp(4), 0, dp(4)) }
+                }
+                val bar = ProgressBar(context, null, android.R.attr.progressBarStyleHorizontal).apply {
+                    max = 100
+                    progressDrawable.setColorFilter(peachInk, android.graphics.PorterDuff.Mode.SRC_IN)
+                    layoutParams = LinearLayout.LayoutParams(0, dp(8), 1f)
+                }
+                val pct = mono(TextView(context).apply {
+                    text = "0%"
+                    textSize = 12f
+                    setTextColor(peachInk)
+                    setPadding(dp(10), 0, 0, 0)
+                })
+                barRow.addView(bar)
+                barRow.addView(pct)
+                btn.setOnClickListener { startDownload(btn, barRow, bar, pct) }
+                addView(btn)
+                addView(barRow)
             })
         }
 
@@ -437,6 +477,29 @@ class MainActivity : Activity() {
                 setPadding(0, dp(4), 0, dp(10))
             })
             addView(button("Buscar actualizaciones", false) { manualUpdateCheck() })
+            // the result lands right here, so there is no need to scroll up
+            // to the banner to learn whether an update exists
+            when {
+                UpdateChecker.updateAvailable(context) -> {
+                    addView(TextView(context).apply {
+                        text = "Nueva versión encontrada: predice_ ${UpdateChecker.latestVersion(context)}"
+                        textSize = 13f
+                        setTextColor(paper)
+                        setPadding(0, dp(6), 0, dp(2))
+                    })
+                    addView(button("Actualizar ahora", true) {
+                        Toast.makeText(context, "Usa el banner melocotón de arriba para descargarla.", Toast.LENGTH_SHORT).show()
+                    })
+                }
+                !UpdateChecker.lastCheck(context).isEmpty() -> {
+                    addView(TextView(context).apply {
+                        text = "Ya tienes la última versión."
+                        textSize = 13f
+                        setTextColor(paperDim)
+                        setPadding(0, dp(6), 0, dp(2))
+                    })
+                }
+            }
         })
 
         // ---- feedback ----
@@ -894,20 +957,36 @@ class MainActivity : Activity() {
         "?"
     }
 
-    /** Forces an update check right now and reports the result. */
+    /**
+     * Forces an update check right now. The answer appears in place, right
+     * under the button (see the updates section in refresh()).
+     */
     private fun manualUpdateCheck() {
         Toast.makeText(this, "Comprobando…", Toast.LENGTH_SHORT).show()
-        UpdateChecker.checkAsync(this) {
-            runOnUiThread {
-                refresh()
-                if (!UpdateChecker.updateAvailable(this)) {
-                    Toast.makeText(
-                        this,
-                        "Ya tienes la última versión (${versionName()})",
-                        Toast.LENGTH_LONG
-                    ).show()
-                }
-            }
+        UpdateChecker.checkAsync(this) { runOnUiThread { refresh() } }
+    }
+
+    /**
+     * Starts the APK download and shows a live progress bar under the
+     * button, polled from the system DownloadManager (a local query —
+     * no extra network use, no notifications). When the download ends,
+     * the system installer opens by itself (UpdateChecker's receiver).
+     */
+    private fun startDownload(btn: Button, barRow: View, bar: ProgressBar, pct: TextView) {
+        updateReceiver = UpdateChecker.downloadAndInstall(this) ?: run {
+            Toast.makeText(this, "No se pudo iniciar la descarga.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        btn.isEnabled = false
+        btn.text = "Descargando…"
+        barRow.visibility = View.VISIBLE
+        bar.progress = 0
+        pct.text = "0%"
+        downloadBar = bar
+        downloadPct = pct
+        if (!pollStarted) {
+            pollStarted = true
+            uiHandler.postDelayed(pollTick, 300)
         }
     }
 

@@ -357,7 +357,7 @@ class PrediceIME : InputMethodService() {
             candidatesRow.visibility = View.GONE
             trainingPanel.visibility = View.VISIBLE
             trainingLabel.text =
-                "↑ Nueva versión ${UpdateChecker.latestTag(this)} disponible — abre predice_ para actualizar"
+                "↑ Nueva versión ${UpdateChecker.latestVersion(this)} disponible — abre predice_ para actualizar"
             trainingProgress.text = ""
             handler.postDelayed({ updateCandidates() }, 6000)
         }

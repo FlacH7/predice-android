@@ -68,10 +68,14 @@ The app updates itself from this repo's GitHub releases:
   panel forces the same check on demand. That is the only network request
   the app makes.
 - If a newer version exists, a banner appears in the panel — and once a day,
-  for a few seconds, in the keyboard bar. **No notifications, ever.**
+  for a few seconds, in the keyboard bar. Both show the full version name
+  (e.g. `1.1.2.22`). **No notifications, ever.**
 - Tapping **«Descargar e instalar»** downloads the APK with the system
-  download manager and opens the Android installer, where you confirm. Your
-  model and stats are preserved across updates.
+  download manager — with a live progress bar inside the banner — and
+  opens the Android installer, where you confirm. The «Actualizaciones»
+  section also answers in place under «Buscar actualizaciones» (found
+  version + shortcut, or «Ya tienes la última versión»). Your model and
+  stats are preserved across updates.
 - Every CI run stamps `versionCode = <run number>` and publishes a signed
   release tagged `v<run number>` (version name `<base>.<run number>` — the
   base version lives in `app/build.gradle`), so versions increase
@@ -150,8 +154,9 @@ app/src/main/java/com/predice/ime/
     PinyinData.kt          → pinyin → hanzi table (406 syllables, ordered
                              by frequency)
 app/src/main/java/com/predice/app/
-    MainActivity.kt        → metrics panel + update banner & manual check +
-                             feedback buttons + model management
+    MainActivity.kt        → metrics panel + update banner with download
+                             progress + manual check + feedback buttons +
+                             model management
 app/src/main/res/
     layout/keyboard_view.xml → empty rows (filled by the IME) +
                                candidate/training bar
